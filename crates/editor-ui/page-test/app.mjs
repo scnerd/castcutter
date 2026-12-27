@@ -43,15 +43,16 @@ function record(recordings, name, seconds, said) {
   writeFileSync(join(recordings, `${name}.json`), JSON.stringify(words));
 }
 // Opens the page. `tracks` has what everyone says, by name: `[text, start, end]`. Unless `finding`
-// is false, the episode is opened and its cuts are found.
-export async function open(episode, seconds, tracks, finding = true) {
+// is false, the episode is opened and its cuts are found. `model` is where to download a speech model
+// from, its size and its hash: then the recordings have not been written down.
+export async function open(episode, seconds, tracks, finding = true, model = null) {
   const folder = mkdtempSync(join(tmpdir(), "editor-page-"));
   const recordings = join(folder, episode);
   mkdirSync(recordings);
   for (const [name, said] of Object.entries(tracks)) record(recordings, name, seconds, said);
   const server = spawn(
     process.env.EDITOR_SERVE || join(here, "../../../target/debug/examples/serve"),
-    ["0", join(folder, "app"), recordings],
+    ["0", join(folder, "app"), ...(model || [recordings])],
     { stdio: ["ignore", "pipe", "inherit"] },
   );
   const address = await new Promise((done, fail) => {

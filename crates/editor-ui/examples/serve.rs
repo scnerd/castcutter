@@ -1,13 +1,14 @@
 //! Answers the page over HTTP on this machine, for tests and for working on the page.
 //!
-//! `cargo run --example serve -- PORT FOLDER [MODEL|RECORDINGS]`
+//! `cargo run --example serve -- PORT FOLDER [MODEL|RECORDINGS|URL SIZE SHA256]`
 //!
 //! FOLDER is where the app keeps its things. Given a folder of RECORDINGS instead of a Whisper
 //! model, it takes the words of each `NAME.wav` in it from `NAME.json`, as `editor-cli` writes them.
+//! Given a URL, it downloads the model from there, as the app does.
 
 use editor_core::Span;
 use editor_find::Word;
-use editor_project::{Library, samples};
+use editor_project::{Library, Model, ModelFile, samples};
 use editor_ui::Studio;
 use editor_words::PROMPT;
 use serde_json::Value;
@@ -26,7 +27,19 @@ fn main() {
     if let Some(recordings) = recordings {
         write_down(recordings, &Library::open(folder).unwrap());
     }
-    let model = given.clone().filter(|path| path.is_file());
+    let model = match model {
+        [url, size, sha256] => Model::kept_in(
+            &folder.join("models"),
+            ModelFile {
+                name: "model.bin".into(),
+                url: url.clone(),
+                size: size.parse().unwrap(),
+                sha256: sha256.clone(),
+            },
+        ),
+        _ => Model::at(given.clone().filter(|path| path.is_file())),
+    };
+    model.fetch();
     let studio = Studio::open(folder, model).unwrap();
     let server = TcpListener::bind(format!("127.0.0.1:{port}")).unwrap();
     println!("http://{}", server.local_addr().unwrap());

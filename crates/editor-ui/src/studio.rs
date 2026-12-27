@@ -3,9 +3,9 @@ use editor_core::{
     Cut, Decision, Kind, Longer, Own, Recording, Review, Span, Suggestion, SuggestionId,
 };
 use editor_project::{
-    Audio, Choice, Flag, FoundPart, Input, Library, LooseFile, Part, PartKind, Preferences,
-    Progress, Project, ProjectTrack, Result, Setting, Show, ShowStyle, Step, TrackKind, episode,
-    follow, guess_kind, handoff, listen, samples,
+    Audio, Choice, Flag, FoundPart, Input, Library, LooseFile, Model, ModelState, Part, PartKind,
+    Preferences, Progress, Project, ProjectTrack, Result, Setting, Show, ShowStyle, Step,
+    TrackKind, episode, follow, guess_kind, handoff, listen, needs_model, samples,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -24,7 +24,7 @@ pub struct Studio(Arc<Shared>);
 
 struct Shared {
     library: Library,
-    model: Option<PathBuf>,
+    model: Model,
     desk: Mutex<Desk>,
     /// Apart from the desk, so playing a cut never waits for an answer to be saved.
     audio: Mutex<Option<Audio>>,
@@ -234,8 +234,8 @@ enum Which {
 }
 
 impl Studio {
-    /// Keeps everything in `folder`, and listens with the Whisper model at `model`.
-    pub fn open(folder: &Path, model: Option<PathBuf>) -> Result<Self> {
+    /// Keeps everything in `folder`, and listens with `model`.
+    pub fn open(folder: &Path, model: Model) -> Result<Self> {
         Ok(Self(Arc::new(Shared {
             library: Library::open(folder)?,
             model,
@@ -406,6 +406,11 @@ impl Studio {
                 self.ask_helper()?;
                 self.state()
             }
+            "model" => Ok(self.model()),
+            "fetch" => {
+                self.0.model.fetch();
+                Ok(self.model())
+            }
             "stop" => {
                 self.stop();
                 self.state()
@@ -458,6 +463,7 @@ impl Studio {
             "version": env!("CARGO_PKG_VERSION"),
             "preferences": self.library().preferences(),
             "job": self.job(),
+            "model": self.model(),
             "undo": desk.past.len(),
             "handoff": desk.handoff,
             "project": project.map(|p| describe(p, wrong)).transpose()?,
@@ -468,6 +474,17 @@ impl Studio {
             state["recent"] = json!(self.library().recent()?);
         }
         Ok(state)
+    }
+
+    /// How far the download of the speech model is. Null once it is here, or if there is none.
+    fn model(&self) -> Value {
+        let (done, error) = match self.0.model.state() {
+            ModelState::Coming(done) => (done, None),
+            ModelState::Failed(why) => (0.0, Some(why)),
+            ModelState::Missing if self.0.model.size().is_some() => (0.0, None),
+            ModelState::Missing | ModelState::Ready(_) => return Value::Null,
+        };
+        json!({ "done": done, "size": self.0.model.size(), "error": error })
     }
 
     fn job(&self) -> Value {
@@ -675,12 +692,34 @@ impl Studio {
         true
     }
 
+    /// The same for the speech model, which has to be here before anything else can start.
+    fn tell_model(&self, number: u64, done: f32) -> bool {
+        let mut job = lock(&self.0.job);
+        if job.number != number {
+            return false;
+        }
+        job.steps = vec![("Downloading the speech model".into(), 1.0)];
+        job.done = done;
+        true
+    }
+
     fn work(&self, project: Project, find: bool, number: u64) -> Result<()> {
         let opened = episode(&project.input, |name| project.kind(name))?;
-        let model = self.0.model.as_deref();
-        let heard = listen(opened, &project.style, self.library(), model, |now| {
-            self.tell(number, now)
-        })?;
+        let model = if needs_model(&opened, &project.style, self.library())? {
+            self.0.model.wait(|done| self.tell_model(number, done))?
+        } else {
+            None
+        };
+        if lock(&self.0.job).number != number {
+            return Ok(());
+        }
+        let heard = listen(
+            opened,
+            &project.style,
+            self.library(),
+            model.as_deref(),
+            |now| self.tell(number, now),
+        )?;
         let mut desk = self.desk();
         if lock(&self.0.job).number != number {
             return Ok(());

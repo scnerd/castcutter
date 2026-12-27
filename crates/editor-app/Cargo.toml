@@ -31,6 +31,7 @@ vulkan = ["editor-ui?/vulkan"]
 metal = ["editor-ui?/metal"]
 
 [dependencies]
+editor-project.workspace = true
 editor-audio = { workspace = true, optional = true }
 editor-ui = { workspace = true, optional = true }
 editor-words = { workspace = true, optional = true }
@@ -42,6 +43,9 @@ tauri-plugin-single-instance = { version = "2", optional = true }
 
 [build-dependencies]
 tauri-build = { version = "2", optional = true, features = [] }
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

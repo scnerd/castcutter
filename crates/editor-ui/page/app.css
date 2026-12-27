@@ -263,6 +263,9 @@ details > summary {
   font-weight: 500;
   min-height: 28px;
 }
+.download {
+  margin-top: 16px;
+}
 progress {
   width: 100%;
   height: 10px;

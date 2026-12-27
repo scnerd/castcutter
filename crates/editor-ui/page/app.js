@@ -85,6 +85,32 @@ export async function open(paths) {
   if (await change("open", paths)) show();
 }
 
+// How far the download of the speech model is, until it is here.
+function download() {
+  const text = el("p", { id: "model-says" });
+  const bar = el("progress", { max: 1, "aria-labelledby": "model-says" });
+  const again = button("Try again", async () => draw(await attempt(() => ask("fetch"))));
+  const box = el("section", { class: "download", id: "model" }, text, bar, again);
+  const draw = (model) => {
+    if (!model) return box.remove();
+    const size = `${Math.round(model.size / 1e6)} MB`;
+    text.textContent =
+      model.error || `Downloading the speech model, once: ${Math.floor(model.done * 100)}% of ${size}`;
+    bar.value = model.done;
+    bar.hidden = Boolean(model.error);
+    again.hidden = !model.error;
+  };
+  const look = async () => {
+    if (!box.isConnected) return;
+    const now = await ask("model").catch(() => undefined);
+    if (now !== undefined) draw(now);
+    setTimeout(look, 500);
+  };
+  draw(state.model);
+  setTimeout(look, 500);
+  return box;
+}
+
 function home() {
   const typed = el("input", {
     type: "text",
@@ -154,6 +180,7 @@ function home() {
         button("Open recordings", () => pick("recordings", field)),
       ),
       field,
+      state.model ? download() : null,
       recent.length ? el("h2", {}, "Episodes") : null,
       recent.length ? el("ul", { class: "recent" }, ...recent) : null,
     ),

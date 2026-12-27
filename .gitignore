@@ -5,3 +5,5 @@ node_modules/
 /crates/editor-app/dlls/
 # Written by Tauri's build step.
 /crates/editor-app/gen/
+# What the installers workflow tries the app with.
+/smoke-data/
