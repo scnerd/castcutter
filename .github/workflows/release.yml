@@ -5,7 +5,7 @@ name: Release
 # Nobody gets it before the draft is published by hand. Started by hand, it only tries the signing key.
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*", "!v*-beta.*"]
   workflow_dispatch:
 
 permissions:
@@ -32,6 +32,9 @@ jobs:
 
       - name: The version, its copies and the changelog
         run: task release:check TAG="$GITHUB_REF_NAME"
+
+      - name: Whether it was tried as a beta
+        run: uv run --quiet scripts/release.py promotion
 
       - name: The tagged commit is on main
         run: |

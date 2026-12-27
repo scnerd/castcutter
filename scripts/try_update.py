@@ -8,7 +8,8 @@ for anyone's own computer.
 
 Builds the app for a key made here and for updates from this machine, installs it, and takes away one
 of its files. An update signed with another key must be refused, and so must one that was signed as
-another version than it is offered as. One signed with the right key must bring the file back.
+another version than it is offered as, a beta too. One signed with the right key must bring the file
+back.
 
 Takes the build's FEATURES, EXTRA_CONFIG and TARGET_ARGS from the environment, as `task bundle` does.
 """
@@ -34,6 +35,7 @@ import release  # noqa: E402
 PASSWORD = "only for this test"
 # The version that the app is told there is. It is really the same one again.
 OFFERED = "99.0.0"
+BETA = "99.0.1-beta.202701020304"
 NOTICE = Path("licenses") / "whisper.cpp-and-ggml-LICENSE.txt"
 SYSTEM = platform.system()
 
@@ -118,9 +120,9 @@ def serve(folder: Path) -> str:
     return f"http://127.0.0.1:{server.server_port}"
 
 
-def update(program: Path) -> str:
+def update(program: Path, *which: str) -> str:
     """Has the app update itself, and gives what it says."""
-    command = [str(program), "--smoke-update"]
+    command = [str(program), "--smoke-update", *which]
     if SYSTEM == "Linux":
         command = ["xvfb-run", "-a", *command]
     env = os.environ | {"WEBKIT_DISABLE_DMABUF_RENDERER": "1"}
@@ -144,6 +146,7 @@ def main() -> None:
     updater = {
         "pubkey": public,
         "endpoints": [f"{address}/latest.json"],
+        "betaEndpoints": [f"{address}/beta.json"],
         "requireSignedVersion": True,
         "dangerousInsecureTransportProtocol": True,
     }
@@ -158,8 +161,8 @@ def main() -> None:
     package = only(built, "*" + release.UPDATER_ARTIFACTS[keys[0]])
     offered = feed / package.name
 
-    def offer() -> None:
-        release.write(feed / "latest.json", json.dumps(release.updater_manifest(feed, OFFERED, address, "A test", keys)))
+    def offer(version: str = OFFERED, name: str = "latest.json") -> None:
+        release.write(feed / name, json.dumps(release.updater_manifest(feed, version, address, "A test", keys)))
 
     if not notice.is_file():
         raise SystemExit(f"{notice} was not installed")
@@ -181,9 +184,17 @@ def main() -> None:
     if "UPDATE_FAILED The update was signed for version" not in said or notice.exists():
         raise SystemExit("an update announced as a newer one than it is was not refused for that")
 
+    # Only the release is signed as what it is offered as, so a refusal shows that the beta was taken.
     sign(offered, key)
     offer()
-    if f"UPDATE_DOWNLOADED {OFFERED}" not in update(program):
+    offer(BETA, "beta.json")
+    said = update(program, "beta")
+    if "UPDATE_FAILED The update was signed for version" not in said or notice.exists():
+        raise SystemExit("the newer beta was not taken, or not checked like a release")
+
+    # With no beta to be found, the release is still taken.
+    (feed / "beta.json").unlink()
+    if f"UPDATE_DOWNLOADED {OFFERED}" not in update(program, "beta"):
         raise SystemExit("the update was not downloaded")
     # The Windows setup program goes on after the app is gone.
     for _ in range(120):
@@ -192,7 +203,7 @@ def main() -> None:
         time.sleep(1)
     else:
         raise SystemExit("the update was not installed")
-    print("UPDATE_TRIED: the wrong key and the wrong version were refused, and the right one installed")
+    print("UPDATE_TRIED: the wrong key and the wrong version were refused, a beta was found, and the right one installed")
 
 
 if __name__ == "__main__":

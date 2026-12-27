@@ -979,6 +979,7 @@ dependencies = [
  "editor-project",
  "editor-ui",
  "editor-words",
+ "semver",
  "serde_json",
  "tauri",
  "tauri-build",

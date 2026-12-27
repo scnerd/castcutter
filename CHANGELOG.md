@@ -7,6 +7,12 @@ person using the app would notice.
 
 ## [Unreleased]
 
+### Added
+
+- Settings, behind the gear on the start page and in the editor: colours, playback, the language model
+  and updates. What is saved for a show is now called "Show style".
+- "Beta updates" in Settings brings new versions sooner, with less testing. It is off at first.
+
 ## [0.1.0] - 2026-12-27
 
 ### Added

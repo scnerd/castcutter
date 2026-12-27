@@ -27,14 +27,17 @@ pub struct Updates {
     stage: Mutex<Stage>,
     /// Whether one that is here is installed when the app closes, with nobody asking.
     on_close: bool,
+    /// Whether this build knows where betas are.
+    beta: bool,
 }
 
 impl Updates {
     /// Nothing is known yet.
-    pub fn new(on_close: bool) -> Self {
+    pub fn new(on_close: bool, beta: bool) -> Self {
         Self {
             stage: Mutex::default(),
             on_close,
+            beta,
         }
     }
 
@@ -72,7 +75,7 @@ impl Updates {
             Stage::Installing => ("Installing the update".into(), None),
             Stage::Failed(why) => ((*why).into(), Some("Try again")),
         };
-        json!({ "says": says, "button": button })
+        json!({ "says": says, "button": button, "beta": self.beta })
     }
 }
 
@@ -82,7 +85,7 @@ mod tests {
 
     #[test]
     fn s3_only_one_at_a_time_looks_for_an_update_and_none_once_it_is_here() {
-        let updates = Updates::new(true);
+        let updates = Updates::new(true, true);
         assert!(updates.begin());
         assert!(!updates.begin());
         for stage in [

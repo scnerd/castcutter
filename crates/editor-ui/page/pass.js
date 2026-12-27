@@ -1,13 +1,13 @@
 // The fast pass: hear each cut before and after, move its edges, accept or reject. And the same for
 // sounds that someone makes while not talking, one speaker at a time (N5).
 import { ask, attempt, button, change, el, say, state } from "/app.js";
-import { drawAfter, drawBefore, grab, layout, readColours } from "/draw.js";
+import { drawAfter, drawBefore, grab, layout } from "/draw.js";
 import * as editor from "/editor.js";
 import { FIT, go as open, key, once, shows, tracks, tuner, update } from "/editor.js";
 import { name, paragraphs, set } from "/lines.js";
 import { cutFrom, cutTo, edited, fades, fadesIn, fadesOut, fadeTo, on, reach, steps, touch, withFades } from "/removal.js";
 import { isScored, panel, stateOf } from "/scores.js";
-import { again as tips } from "/tips.js";
+import { keep as like } from "/settings.js";
 
 let mode = "cuts"; // or "sounds": which of the two tabs this is now
 let everyone = false; // whether the other speakers are heard with a sound
@@ -738,16 +738,6 @@ function look() {
   draw();
 }
 
-async function like(name, value) {
-  const kept = await attempt(() => ask("preferences", { ...likes(), [name]: value }));
-  if (kept) state.preferences = kept;
-  if (name === "theme") {
-    document.documentElement.dataset.theme = value;
-    readColours();
-  }
-  update();
-}
-
 // ---- putting it on the page
 
 // `same` if it is still the same cuts, and what is played goes on.
@@ -820,31 +810,10 @@ function finished() {
       { class: "soft" },
       cuts().length
         ? "To change an answer, go back or click a mark on the timeline."
-        : "Change what is found in Settings.",
+        : "Change what is found in Show style.",
     ),
   );
 }
-
-const choice = (name, text, options) =>
-  el(
-    "label",
-    {},
-    text,
-    el(
-      "select",
-      { name, onchange: (e) => like(name, typeof likes()[name] === "number" ? +e.target.value : e.target.value) },
-      ...options.map(([value, label]) =>
-        el("option", { value, selected: String(likes()[name]) === String(value) }, label),
-      ),
-    ),
-  );
-const toggle = (name, text) =>
-  el(
-    "label",
-    { class: "tick" },
-    el("input", { type: "checkbox", name, checked: likes()[name], onchange: (e) => like(name, e.target.checked) }),
-    text,
-  );
 
 function build() {
   const field = (id, text, change) => [
@@ -928,33 +897,6 @@ function build() {
     scores.node,
   );
 }
-
-// How cuts are played, which goes with the settings.
-export const listening = () =>
-  el(
-    "details",
-    { id: "likes" },
-    el("summary", {}, "Playback"),
-    el(
-      "div",
-      {},
-      choice("around", "Seconds around each cut", [1, 1.5, 2, 3].map((n) => [n, `${n} s`])),
-      choice("order", "Order", [
-        ["episode", "Episode order"],
-        ["sure", "Highest score first"],
-        ["unsure", "Least sure first"],
-      ]),
-      choice("theme", "Colours", [
-        ["system", "As the system"],
-        ["dark", "Dark"],
-        ["light", "Light"],
-      ]),
-      toggle("play_before", "Play before and after"),
-      toggle("play_after_drag", "Play after each change"),
-      toggle("tape", "Show gap lengths"),
-      tips(),
-    ),
-  );
 
 // What stays at the bottom of the window.
 function controls() {
