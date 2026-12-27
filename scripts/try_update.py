@@ -133,7 +133,8 @@ def update(program: Path) -> str:
 def main() -> None:
     if not os.environ.get("CI"):
         raise SystemExit("this installs programs and changes them: only for CI")
-    work = Path(tempfile.mkdtemp(prefix="try-update-"))
+    # Resolved, since the updater refuses a program behind a link, as the folder for these is on macOS.
+    work = Path(tempfile.mkdtemp(prefix="try-update-")).resolve()
     feed = work / "feed"
     feed.mkdir()
     address = serve(feed)
