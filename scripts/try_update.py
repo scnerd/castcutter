@@ -172,7 +172,7 @@ def main() -> None:
     sign(offered, other)
     offer()
     said = update(program)
-    if not re.search(r"UPDATE_FAILED .*signature", said) or "UPDATE_DOWNLOADED" in said:
+    if not re.search(r"UPDATE_FAILED .*UPDATE-SIGNATURE: The signature ", said) or "UPDATE_DOWNLOADED" in said:
         raise SystemExit("an update signed with another key was not refused for that")
     if notice.exists():
         raise SystemExit("an update signed with another key was installed")
@@ -181,7 +181,7 @@ def main() -> None:
     shutil.copy(f"{package}.sig", f"{offered}.sig")
     offer()
     said = update(program)
-    if "UPDATE_FAILED The update was signed for version" not in said or notice.exists():
+    if not re.search(r"UPDATE_FAILED .*UPDATE-SIGNATURE: signed for version ", said) or notice.exists():
         raise SystemExit("an update announced as a newer one than it is was not refused for that")
 
     # Only the release is signed as what it is offered as, so a refusal shows that the beta was taken.
@@ -189,7 +189,7 @@ def main() -> None:
     offer()
     offer(BETA, "beta.json")
     said = update(program, "beta")
-    if "UPDATE_FAILED The update was signed for version" not in said or notice.exists():
+    if not re.search(r"UPDATE_FAILED .*UPDATE-SIGNATURE: signed for version ", said) or notice.exists():
         raise SystemExit("the newer beta was not taken, or not checked like a release")
 
     # With no beta to be found, the release is still taken.

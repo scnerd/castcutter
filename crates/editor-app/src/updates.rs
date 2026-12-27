@@ -150,6 +150,10 @@ fn explain(what: &str, error: &Error) -> ProjectError {
     let failed = |why: &str, code: &str, cause: &str| {
         ProjectError::failed(format!("{what} {why}"), code, cause)
     };
+    let unsigned = |cause: &str| {
+        let why = "It is not signed by Castcutter, so it was not used.";
+        failed(why, "UPDATE-SIGNATURE", cause)
+    };
     match error {
         Error::Reqwest(error) if error.is_decode() => failed(
             "The server gave an unexpected answer.",
@@ -168,15 +172,13 @@ fn explain(what: &str, error: &Error) -> ProjectError {
             "UPDATE-NO-INSTALLER",
             "not in the list of versions",
         ),
-        Error::Minisign(_)
-        | Error::Base64(_)
-        | Error::SignatureUtf8(_)
-        | Error::SignedVersionMismatch { .. }
-        | Error::MissingSignedVersion => failed(
-            "It is not signed by Castcutter, so it was not used.",
-            "UPDATE-SIGNATURE",
-            &name(error),
-        ),
+        Error::Minisign(error) => unsigned(&error.to_string()),
+        Error::SignedVersionMismatch { signed, announced } => unsigned(&format!(
+            "signed for version {signed}, offered as {announced}"
+        )),
+        Error::Base64(_) | Error::SignatureUtf8(_) | Error::MissingSignedVersion => {
+            unsigned(&name(error))
+        }
         Error::AuthenticationFailed => failed(
             "The password was not given.",
             "UPDATE-PASSWORD",
