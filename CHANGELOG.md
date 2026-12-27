@@ -15,3 +15,6 @@ person using the app would notice.
   installer.
 - Episodes, shows and settings from the trial builds, then called Podcast Editor, are copied over
   the first time Castcutter starts.
+- Castcutter updates itself: a newer version is downloaded in the background and installed when you
+  close the app, or at once with "Restart to update" on the start page. "Update automatically" turns
+  the checks off.

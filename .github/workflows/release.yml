@@ -1,0 +1,97 @@
+name: Release
+
+# A `v*` tag makes a draft release (docs/release.md): the tag has to name the version, the changelog
+# has to have its entry, and the commit has to be on main. The installers come from installers.yml.
+# Nobody gets it before the draft is published by hand.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Install Task
+        uses: arduino/setup-task@v3.0.0
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: The version, its copies and the changelog
+        run: task release:check TAG="$GITHUB_REF_NAME"
+
+      - name: The tagged commit is on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME is not on main (docs/release.md)"
+            exit 1
+          fi
+
+      # An app without updates would have to be replaced by hand for good.
+      - name: The key for updates is there
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ] || [ -z "$TAURI_UPDATER_PUBKEY" ]; then
+            echo "::error::the signing key is not set up (docs/release.md, One-time setup)"
+            exit 1
+          fi
+
+  installers:
+    needs: verify
+    uses: ./.github/workflows/installers.yml
+    with:
+      updates: true
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+
+  draft:
+    name: draft release
+    needs: installers
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Download installers
+        uses: actions/download-artifact@v8
+        with:
+          pattern: castcutter-*
+          path: installers
+          merge-multiple: true
+
+      # Installed apps read it from releases/latest/download/latest.json, so they see a release only
+      # once it is published.
+      - name: Updater manifest
+        run: |
+          uv run scripts/release.py updater-manifest installers \
+            --base-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME" \
+            --out installers/latest.json
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls -l installers
+          uv run --quiet scripts/release.py notes "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" installers/* --draft --verify-tag \
+            --notes-file "$RUNNER_TEMP/notes.md" --title "Castcutter ${GITHUB_REF_NAME#v}"

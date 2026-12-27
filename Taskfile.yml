@@ -42,6 +42,7 @@ tasks:
       - node crates/editor-ui/page-test/sound.mjs
       - node crates/editor-ui/page-test/wait.mjs
       - node crates/editor-ui/page-test/model.mjs
+      - node crates/editor-ui/page-test/updates.mjs
       - node crates/editor-ui/page-test/tabs.mjs
       - node crates/editor-ui/page-test/line.mjs
       - node crates/editor-ui/page-test/fit.mjs
@@ -54,6 +55,19 @@ tasks:
     cmds:
       - task: lint
       - task: test
+
+  release:prepare:
+    desc: "Writes a new version everywhere and moves the changelog's entries under it: task release:prepare VERSION=X.Y.Z"
+    requires:
+      vars: [VERSION]
+    cmds:
+      - uv run scripts/release.py prepare {{.VERSION}}
+
+  release:check:
+    desc: Every copy of the version agrees and the changelog is well formed (TAG=vX.Y.Z checks a tag too)
+    cmds:
+      - uv run scripts/release.py check {{if .TAG}}--tag {{.TAG}}{{end}}
+      - uvx --quiet pytest -q -p no:cacheprovider scripts/test_release.py
 
   hooks:
     desc: Runs the hygiene hooks before every commit in this clone

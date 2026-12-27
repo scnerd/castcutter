@@ -247,6 +247,19 @@ impl Studio {
         })))
     }
 
+    /// What the person set for the app as a whole.
+    pub fn preferences(&self) -> Preferences {
+        self.library().preferences()
+    }
+
+    /// Whether it is at something that must not be cut short: a job, or writing the cut copy.
+    pub fn is_busy(&self) -> bool {
+        let follow = lock(&self.0.follow);
+        let writing = follow.busy || follow.due.is_some();
+        drop(follow);
+        writing || lock(&self.0.job).running
+    }
+
     fn library(&self) -> &Library {
         &self.0.library
     }

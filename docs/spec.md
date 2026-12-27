@@ -153,6 +153,14 @@ Rules carry an id so tests can name them. Never reuse an id.
 - **S2** What the app kept under its earlier name is copied the first time that it starts, and the
   earlier folder is left as it is. If that fails, the app works in the earlier folder until it can.
 
+- **S3** While `updates` is on, the app looks for a newer version when it starts and every six hours,
+  and downloads it. The person can also ask for that. A version is only installed if it was signed
+  with the project's key.
+
+- **S4** A downloaded version is installed when the app closes, or when the person asks, never while
+  the app listens to an episode or writes a copy. On Linux it needs a password, so there it is only
+  installed when the person asks.
+
 ### Finding ums
 
 - **F1** Ums are found by Whisper, prompted to keep them.
