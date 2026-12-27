@@ -1,0 +1,8 @@
+#!/usr/bin/env sh
+# The hygiene hooks (.pre-commit-config.yaml) on what is staged. `task hooks` wires this.
+set -e
+if command -v uvx >/dev/null 2>&1; then
+    uvx --with pre-commit-uv pre-commit run --hook-stage pre-commit
+else
+    echo >&2 "NOTE: uv is not installed, so the hygiene hooks did not run."
+fi

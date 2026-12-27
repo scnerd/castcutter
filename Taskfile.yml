@@ -1,0 +1,78 @@
+version: "3"
+
+tasks:
+  default:
+    cmds:
+      - task --list
+    silent: true
+
+  fmt:
+    desc: Format the Rust code
+    cmds:
+      - cargo fmt --all
+
+  lint:
+    desc: Formatting and clippy, warnings denied
+    cmds:
+      - cargo fmt --all --check
+      - cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  test:
+    desc: The tests
+    cmds:
+      - cargo test --workspace --locked
+
+  page:
+    desc: Drives the app's page and what is behind it in Chromium, a whole fast pass with sound
+    cmds:
+      - cargo build --locked -p editor-ui --example serve
+      - npm install --no-audit --no-fund --prefix crates/editor-ui/page-test
+      - npx --prefix crates/editor-ui/page-test playwright install chromium
+      - node crates/editor-ui/page-test/pass.mjs
+      - node crates/editor-ui/page-test/parts.mjs
+      - node crates/editor-ui/page-test/words.mjs
+      - node crates/editor-ui/page-test/listen.mjs
+      - node crates/editor-ui/page-test/close.mjs
+      - node crates/editor-ui/page-test/beside.mjs
+      - node crates/editor-ui/page-test/fades.mjs
+      - node crates/editor-ui/page-test/tips.mjs
+      - node crates/editor-ui/page-test/gaps.mjs
+      - node crates/editor-ui/page-test/noises.mjs
+      - node crates/editor-ui/page-test/lines.mjs
+      - node crates/editor-ui/page-test/sound.mjs
+      - node crates/editor-ui/page-test/wait.mjs
+      - node crates/editor-ui/page-test/tabs.mjs
+      - node crates/editor-ui/page-test/line.mjs
+      - node crates/editor-ui/page-test/fit.mjs
+      - node crates/editor-ui/page-test/units.mjs
+      - node crates/editor-ui/page-test/apart.mjs
+      - node crates/editor-ui/page-test/follow.mjs
+
+  check:
+    desc: Everything that must pass before work is done
+    cmds:
+      - task: lint
+      - task: test
+
+  hooks:
+    desc: Runs the hygiene hooks before every commit in this clone
+    cmds:
+      - git config core.hooksPath .githooks
+
+  hygiene:
+    desc: The hygiene hooks over every file, as CI runs them
+    cmds:
+      - uvx --with pre-commit-uv pre-commit run --all-files
+
+  # The desktop app. It needs the system's web view (webkit2gtk on Linux), so `check` leaves it out.
+  app:
+    desc: Runs the desktop app
+    vars:
+      FEATURES: '{{.FEATURES | default "desktop"}}'
+    cmds:
+      - cargo run --release -p editor-app --features {{.FEATURES}}
+
+  app:check:
+    desc: Clippy for the desktop app
+    cmds:
+      - cargo clippy --locked -p editor-app --features desktop --all-targets -- -D warnings

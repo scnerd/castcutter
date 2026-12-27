@@ -1,0 +1,67 @@
+# Hygiene-only, fast, file-scoped hooks. Anything that compiles or needs
+# judgment runs via `task check` / `task test` instead.
+#
+# Run by .githooks/pre-commit (`task hooks` wires it),
+# and by CI with --all-files.
+repos:
+  - repo: local
+    hooks:
+      - id: ascii-only
+        name: ASCII only (Windows terminals break on unicode)
+        language: pygrep
+        entry: "[^\\x00-\\x7F]"
+        types: [text]
+        exclude: '^LICENSE|LICENSE\.txt$'
+
+      # Lints the workflows, and shellchecks their `run:` blocks when shellcheck is on PATH.
+      - id: actionlint
+        name: actionlint (.github/workflows)
+        language: system
+        entry: uvx --from actionlint-py==1.7.12.25 --with shellcheck-py==0.11.0.1 actionlint
+        files: '^\.github/workflows/.*\.ya?ml$'
+
+      - id: cargo-fmt
+        name: cargo fmt
+        language: system
+        entry: cargo fmt --all
+        files: '\.rs$'
+        pass_filenames: false
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        types: [text]
+      - id: end-of-file-fixer
+        types: [text]
+      - id: check-yaml
+      - id: check-toml
+      - id: mixed-line-ending
+        types: [text]
+        args: [--fix=lf]
+      - id: fix-byte-order-marker
+
+  - repo: https://github.com/ComPWA/taplo-pre-commit
+    rev: v0.9.3
+    hooks:
+      - id: taplo-format
+
+  - repo: https://github.com/pre-commit/mirrors-prettier
+    rev: v4.0.0-alpha.8
+    hooks:
+      - id: prettier
+        types: [yaml]
+
+  - repo: https://github.com/hukkin/mdformat
+    rev: 1.0.0
+    hooks:
+      - id: mdformat
+        args: [--number]
+        additional_dependencies:
+          - mdformat-gfm
+          - mdformat-frontmatter
