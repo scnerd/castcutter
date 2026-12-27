@@ -11,3 +11,10 @@ person using the app would notice.
 
 - The first version: opens an Audition session or the recordings, finds ums, long pauses, retakes,
   stray sounds and chatter around the show, plays each cut before and after, and writes a cut copy.
+- The speech model is downloaded once, when the app first starts, and no longer comes with every
+  installer.
+- Episodes, shows and settings from the trial builds, then called Podcast Editor, are copied over
+  the first time Castcutter starts.
+- Castcutter updates itself: a newer version is downloaded in the background and installed when you
+  close the app, or at once with "Restart to update" on the start page. "Update automatically" turns
+  the checks off.

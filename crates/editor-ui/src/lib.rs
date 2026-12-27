@@ -5,8 +5,10 @@
 //! drive the same page.
 
 mod studio;
+mod updates;
 
 pub use studio::Studio;
+pub use updates::{Stage, Updates};
 
 use serde::de::DeserializeOwned;
 use serde_json::Value;

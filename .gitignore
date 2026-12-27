@@ -5,3 +5,8 @@ node_modules/
 /crates/editor-app/dlls/
 # Written by Tauri's build step.
 /crates/editor-app/gen/
+# What the installers workflow tries the app with.
+/smoke-data/
+/crates/editor-app/tauri.updater.conf.json
+/crates/editor-app/tauri.try-update.conf.json
+__pycache__/

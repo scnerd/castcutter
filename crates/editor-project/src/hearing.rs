@@ -50,6 +50,17 @@ mod takes {
     pub const LOADING: f64 = 3.0;
 }
 
+/// Whether listening to it takes a model: whether anything in it was not written down before.
+pub fn needs_model(episode: &Episode, style: &ShowStyle, library: &Library) -> Result<bool> {
+    let prompt = style.prompt.as_deref().unwrap_or(PROMPT);
+    for file in sources(episode, |kind| kind == TrackKind::Speech) {
+        if library.words(&file, prompt)?.is_none() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// Opens every recording and listens to it. Words that were written down before are used again.
 /// `tell` hears how far it is, and stops it with an error by answering `false`.
 pub fn listen(
