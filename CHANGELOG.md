@@ -7,12 +7,6 @@ person using the app would notice.
 
 ## [Unreleased]
 
-### Added
-
-- Settings, behind the gear on the start page and in the editor: colours, playback, the language model
-  and updates. What is saved for a show is now called "Show style".
-- "Beta updates" in Settings brings new versions sooner, with less testing. It is off at first.
-
 ## [0.1.0] - 2026-12-27
 
 ### Added
@@ -26,6 +20,9 @@ person using the app would notice.
 - Castcutter updates itself: a newer version is downloaded in the background and installed when you
   close the app, or at once with "Restart to update" on the start page. "Update automatically" turns
   the checks off.
+- Settings, behind the gear on the start page and in the editor: colours, playback, the language model
+  and updates. What is saved for a show is under "Show style".
+- "Beta updates" in Settings brings new versions sooner, with less testing. It is off at first.
 
 [0.1.0]: https://github.com/scnerd/castcutter/releases/tag/v0.1.0
 [unreleased]: https://github.com/scnerd/castcutter/compare/v0.1.0...HEAD

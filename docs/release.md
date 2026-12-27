@@ -48,8 +48,6 @@ There are none while the version in `main` is not published yet.
 - **How they know**: from `beta.json`, the only file on the branch `updates`. A pre-release is never
   GitHub's latest release, so `latest.json` does not list it.
 - **Old ones**: the newest five are kept.
-- **The first one**: install it by hand, or turn "Beta updates" on in any build that has the switch.
-  0.1.0 does not have it.
 - On Linux, `apt` calls going from a beta to its release a downgrade. The app's own update does not mind;
   by hand it needs `--allow-downgrades`.
 - GitHub turns the nightly run off after 60 days without a change in the repository. Turn it on again
