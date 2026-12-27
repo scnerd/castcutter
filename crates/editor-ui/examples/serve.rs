@@ -48,7 +48,7 @@ fn main() {
     let studio = Studio::open(folder, model).unwrap();
     let window = std::env::var("UPDATE").ok().map(|version| Window {
         version,
-        updates: Arc::new(Updates::new(true)),
+        updates: Arc::new(Updates::new(true, true)),
     });
     let server = TcpListener::bind(format!("127.0.0.1:{port}")).unwrap();
     println!("http://{}", server.local_addr().unwrap());
@@ -59,6 +59,9 @@ fn main() {
     }
 }
 
+/// The beta that there is.
+const BETA: &str = "0.3.0-beta.1";
+
 /// Stands in for what the app's window knows about updates.
 #[derive(Clone)]
 struct Window {
@@ -67,8 +70,14 @@ struct Window {
 }
 
 impl Window {
-    fn answer(&self, path: &str) -> Option<Answer> {
+    fn answer(&self, studio: &Studio, path: &str) -> Option<Answer> {
         match path {
+            // What was found for the other choice is dropped.
+            "/api/track" => {
+                let beta = studio.preferences().beta;
+                let version = if beta { BETA } else { &self.version };
+                self.updates.set(Stage::Ready(version.into()));
+            }
             "/api/updates" => {}
             "/api/update" if self.updates.begin() => {
                 let Self { version, updates } = self.clone();
@@ -105,7 +114,7 @@ fn answer(studio: &Studio, window: Option<&Window>, mut page: TcpStream) -> std:
     };
     let (path, query) = url.split_once('?').unwrap_or((url, ""));
     let answer =
-        (window.and_then(|w| w.answer(path))).unwrap_or_else(|| studio.answer(path, query));
+        (window.and_then(|w| w.answer(studio, path))).unwrap_or_else(|| studio.answer(path, query));
     write!(
         page,
         "HTTP/1.1 {} -\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",

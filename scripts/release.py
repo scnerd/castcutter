@@ -16,8 +16,13 @@ Subcommands:
   prepare X.Y.Z [--date]  bump every copy and move CHANGELOG.md's Unreleased entries under a new
                           X.Y.Z heading
   notes X.Y.Z             print the changelog entry for X.Y.Z (the release's text)
-  updater-manifest DIR --base-url URL --out FILE
+  updater-manifest DIR --base-url URL --out FILE [--beta VERSION]
                           Tauri's latest.json from the signed installers in DIR
+  beta-version            print the version of a beta built now
+  set-version X.Y.Z-beta.N
+                          write a beta's version everywhere, for one build: never commit it
+  stale-betas --keep N    read tags, and print those of all but the newest N betas
+  promotion               say whether this commit has the code of the newest beta
 """
 
 from __future__ import annotations
@@ -26,6 +31,7 @@ import argparse
 import datetime
 import json
 import re
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -38,6 +44,7 @@ CHANGELOG = ROOT / "CHANGELOG.md"
 REPO_URL = "https://github.com/scnerd/castcutter"
 
 VERSION_RE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
+BETA_RE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-beta\.([1-9]\d*)$")
 HEADING_RE = re.compile(r"^## \[([^\]]+)\](?: - (\d{4}-\d{2}-\d{2}))?\s*$")
 UNRELEASED = "Unreleased"
 
@@ -182,6 +189,51 @@ def notes(version: str) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Betas (docs/release.md)
+
+# What a release's own pull request changes. A release that changes nothing else since a beta has its code.
+RELEASE_FILES = {"Cargo.toml", "Cargo.lock", "crates/editor-app/tauri.conf.json", "CHANGELOG.md"}
+
+
+def parse_beta(text: str) -> tuple[int, int, int, int]:
+    m = BETA_RE.match(text)
+    if not m:
+        raise ReleaseError(f"'{text}' is not a beta version (X.Y.Z-beta.N, digits only)")
+    return (int(m[1]), int(m[2]), int(m[3]), int(m[4]))
+
+
+def beta_version(now: datetime.datetime) -> str:
+    """After the version that is there, and before the next one."""
+    major, minor, patch = parse_version(workspace_version())
+    return f"{major}.{minor}.{patch + 1}-beta.{now:%Y%m%d%H%M}"
+
+
+def set_version(new: str) -> None:
+    parse_beta(new)
+    bump_copies(workspace_version(), new)
+
+
+def betas_of(tags: list[str]) -> list[str]:
+    """The tags of betas, newest first."""
+    betas = [tag for tag in tags if tag.startswith("v") and BETA_RE.match(tag[1:])]
+    return sorted(betas, key=lambda tag: parse_beta(tag[1:]), reverse=True)
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+
+
+def promotion() -> str:
+    betas = betas_of(git("tag", "--merged", "HEAD", "--list", "v*-beta.*").split())
+    if not betas:
+        return "::warning::nothing in this release was tried as a beta (docs/release.md, Betas)"
+    changed = [name for name in git("diff", "--name-only", betas[0], "HEAD").splitlines() if name not in RELEASE_FILES]
+    if changed:
+        return f"::warning::{len(changed)} files changed since {betas[0]}, the newest beta: {', '.join(changed[:10])}"
+    return f"release: this is the code of {betas[0]}"
+
+
+# ---------------------------------------------------------------------------
 # Tauri's updater manifest
 
 # What the updater looks for, and the end of the name of the file it installs. The macOS build is for
@@ -261,6 +313,13 @@ def main() -> int:
     p.add_argument("dir", type=Path)
     p.add_argument("--base-url", required=True)
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--beta", metavar="VERSION")
+    sub.add_parser("beta-version")
+    p = sub.add_parser("set-version")
+    p.add_argument("version")
+    p = sub.add_parser("stale-betas")
+    p.add_argument("--keep", type=int, required=True)
+    sub.add_parser("promotion")
     args = parser.parse_args()
     try:
         if args.cmd == "version":
@@ -272,10 +331,22 @@ def main() -> int:
         elif args.cmd == "notes":
             sys.stdout.write(notes(args.version))
         elif args.cmd == "updater-manifest":
-            version = workspace_version()
-            manifest = updater_manifest(args.dir, version, args.base_url, notes(version))
+            if args.beta:
+                parse_beta(args.beta)
+            version = args.beta or workspace_version()
+            text = notes(UNRELEASED if args.beta else version)
+            manifest = updater_manifest(args.dir, version, args.base_url, text)
             write(args.out, json.dumps(manifest, indent=2) + "\n")
             print(f"updater: wrote {args.out} for {version} ({', '.join(manifest['platforms'])})")
+        elif args.cmd == "beta-version":
+            print(beta_version(datetime.datetime.now(datetime.UTC)))
+        elif args.cmd == "set-version":
+            set_version(args.version)
+            print(f"release: every copy says {args.version}, for this build only")
+        elif args.cmd == "stale-betas":
+            print("\n".join(betas_of(sys.stdin.read().split())[args.keep :]))
+        elif args.cmd == "promotion":
+            print(promotion())
     except ReleaseError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

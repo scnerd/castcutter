@@ -161,6 +161,13 @@ Rules carry an id so tests can name them. Never reuse an id.
   the app listens to an episode or writes a copy. On Linux it needs a password, so there it is only
   installed when the person asks.
 
+- **S5** Betas are only offered while `beta` is on, which it is not at first. Then the app takes the
+  newer of the newest release and the newest beta. Turning it off drops a beta that was downloaded but
+  not installed. One that is installed stays until a newer release is out.
+
+- **S6** What holds for the app is in one Settings window, opened by the same button on the start page
+  and in the editor. What belongs to a show is in Show style, beside its timeline (D7).
+
 ### Finding ums
 
 - **F1** Ums are found by Whisper, prompted to keep them.
@@ -265,7 +272,7 @@ Rules carry an id so tests can name them. Never reuse an id.
 
 - **L13** What playback does by itself is said when it first happens: a cut that is played as recorded
   and then as cut, close cuts played as one, the drop to 1x, a pair that starts over. Such a tip never
-  stops the sound or takes the keys. It is shown once, and the settings can bring all of them back.
+  stops the sound or takes the keys. It is shown once, and Settings can bring all of them back.
 
 ### The fast pass
 

@@ -77,6 +77,7 @@ fn answer(app: &AppHandle, studio: &Studio, path: &str, query: &str) -> Answer {
             }
         }
         "/api/updates" | "/api/update" => updates::answer(app, studio, path == "/api/update"),
+        "/api/track" => updates::track(app),
         _ => studio.answer(path, query),
     }
 }
@@ -108,7 +109,8 @@ fn try_listening(folder: &Path, recording: &str) -> Result<String, String> {
 fn main() {
     // For checking an installed app: `--smoke FOLDER` keeps its things in FOLDER and stops once
     // the page has started, `--smoke-words RECORDING FOLDER` writes one recording down with the
-    // speech model that is kept in FOLDER, and `--smoke-update` installs the newest version.
+    // speech model that is kept in FOLDER, and `--smoke-update` installs the newest version,
+    // which may be a beta with `--smoke-update beta`.
     let args: Vec<String> = std::env::args().skip(1).collect();
     let given = |flag: &str| match &args[..] {
         [first, value] if first == flag => Some(value.clone()),
@@ -121,10 +123,14 @@ fn main() {
         }
         _ => None,
     };
-    let smoke_update = args == ["--smoke-update"];
+    let smoke_update = match &args[..] {
+        [first] if first == "--smoke-update" => Some(false),
+        [first, second] if first == "--smoke-update" && second == "beta" => Some(true),
+        _ => None,
+    };
     let smoke = smoke_folder.is_some();
     let mut app = tauri::Builder::default();
-    if !smoke && smoke_words.is_none() && !smoke_update {
+    if !smoke && smoke_words.is_none() && smoke_update.is_none() {
         // Two at once would write over each other's answers.
         app = app.plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window(WINDOW) {
@@ -166,8 +172,8 @@ fn main() {
                 std::process::exit(0);
             }
             updates::register(app.handle())?;
-            if smoke_update {
-                println!("UPDATE_{}", updates::try_updating(app.handle()));
+            if let Some(beta) = smoke_update {
+                println!("UPDATE_{}", updates::try_updating(app.handle(), beta));
                 std::process::exit(0);
             }
             let folder = match smoke_folder {

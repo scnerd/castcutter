@@ -76,13 +76,14 @@ const HINTS = {
 };
 
 // The "?" of a setting and what it shows, or nothing if its name says it all.
-function help(key) {
-  if (!HINTS[key]) return [];
-  const text = el("p", { class: "soft hint", hidden: true }, HINTS[key]);
+const help = (key) => (HINTS[key] ? hint(HINTS[key]) : []);
+
+export function hint(says) {
+  const text = el("p", { class: "soft hint", hidden: true }, says);
   const mark = button("?", () => {
     text.hidden = !text.hidden;
     mark.setAttribute("aria-expanded", String(!text.hidden));
-  }, { class: "info", title: HINTS[key], "aria-label": "Help", "aria-expanded": "false" });
+  }, { class: "info", title: says, "aria-label": "Help", "aria-expanded": "false" });
   return [mark, text];
 }
 
@@ -111,8 +112,8 @@ function impact({ cuts, left, parts }) {
 
 // The panel. `tune(style)` is called while a slider moves, `rest()` when it is let go, `find(kind)`
 // to show a cut of that kind, `episode()` to change the episode's name and tracks,
-// `finder` goes with the longer parts, and `more` is shown below the rest.
-export function panel(state, { tune, rest, find, episode, finder, more }) {
+// and `finder` goes with the longer parts.
+export function panel(state, { tune, rest, find, episode, finder }) {
   let style = structuredClone(state.project.style);
   const session = state.project.session;
   const opened = impact(state.project);
@@ -211,11 +212,10 @@ export function panel(state, { tune, rest, find, episode, finder, more }) {
   const note = el("p", { class: "note", role: "status" });
   const node = el(
     "aside",
-    { id: "tune", class: "panel", "aria-label": "Settings" },
+    { id: "tune", class: "panel", "aria-label": "Show style" },
     texts.all,
     note,
     ...GROUPS.map(group),
-    more,
     el(
       "p",
       { class: "soft" },

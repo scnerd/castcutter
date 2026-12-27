@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import datetime
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -77,3 +79,36 @@ def test_the_manifest_has_every_system_or_there_is_none(tmp_path: Path):
     (tmp_path / "Castcutter.app.tar.gz.sig").unlink()
     with pytest.raises(release.ReleaseError, match="darwin"):
         release.updater_manifest(tmp_path, "0.1.0", "https://x", "Notes")
+
+
+def test_a_beta_is_between_two_releases_and_in_every_copy(repo: Path):
+    version = release.beta_version(datetime.datetime(2027, 1, 2, 3, 4))
+    assert version == "0.1.1-beta.202701020304"
+    release.set_version(version)
+    assert release.workspace_version() == version
+    assert {copy for _, copy in release.copies()} == {version}
+    with pytest.raises(release.ReleaseError, match="not a release version"):
+        release.check(None)
+    with pytest.raises(release.ReleaseError, match="not a beta version"):
+        release.set_version("0.1.1")
+
+
+def test_only_betas_get_stale_and_the_newest_stay():
+    tags = ["v0.1.1-beta.202701020304", "v0.1.0", "v0.1.10-beta.202702020304", "v0.1.9-beta.202702010304", "other"]
+    assert release.betas_of(tags) == [tags[2], tags[3], tags[0]]
+
+
+def test_a_release_says_whether_a_beta_had_its_code(repo: Path):
+    def commit(name: str) -> None:
+        release.write(repo / name, name)
+        release.git("add", "-A")
+        release.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", name)
+
+    subprocess.run(["git", "init", "-q", repo], check=True)
+    commit("code.rs")
+    assert "nothing in this release was tried" in release.promotion()
+    release.git("tag", "v0.1.1-beta.202701020304")
+    commit("CHANGELOG.md")
+    assert release.promotion() == "release: this is the code of v0.1.1-beta.202701020304"
+    commit("more.rs")
+    assert "1 files changed since v0.1.1-beta.202701020304" in release.promotion()

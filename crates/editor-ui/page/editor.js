@@ -7,6 +7,7 @@ import * as parts from "/parts.js";
 import * as pass from "/pass.js";
 import { tabOf } from "/pass.js";
 import { stateOf } from "/scores.js";
+import { gear } from "/settings.js";
 import { panel } from "/tune.js";
 import * as write from "/write.js";
 
@@ -322,7 +323,8 @@ function build() {
           ? plain("Save", () => save(), { id: "save", title: "Write the cut copy for Audition now (Ctrl+S)" })
           : "",
         plain("Undo", undo, { id: "undo", title: "Z" }),
-        plain("Settings", () => settings(!tuned), { id: "settings", "aria-controls": "tune" }),
+        plain("Show style", () => settings(!tuned), { id: "settings", "aria-controls": "tune" }),
+        gear(),
         plain("Close", async () => (await change("close")) && show()),
       ),
     ),
@@ -393,7 +395,6 @@ export async function start(app, wanted) {
     tune: pass.tune,
     rest: pass.rest,
     find: pass.find,
-    more: pass.listening(),
     finder: parts.finder(),
     episode: () => {
       stop();

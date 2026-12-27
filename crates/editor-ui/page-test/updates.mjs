@@ -22,13 +22,31 @@ await app.run(async () => {
   await shot("update-ready");
   ok("the start page follows an update from the check until it is here");
 
-  const auto = page.getByLabel("Update automatically");
+  const settings = page.locator("#preferences");
+  const gear = page.getByRole("button", { name: "Settings", exact: true });
+  await gear.click();
+  const auto = settings.getByLabel("Update automatically");
   assert.equal(await auto.isChecked(), true);
   await auto.uncheck();
   await until(async () => (await ask("state")).preferences.updates === false, "the choice is kept");
   await page.reload();
+  await gear.click();
   assert.equal(await auto.isChecked(), false);
   ok("looking for updates can be turned off, and stays off");
+
+  const beta = settings.getByLabel("Beta updates");
+  const now = settings.getByRole("status");
+  assert.equal(await beta.isChecked(), false);
+  await beta.check();
+  await until(async () => (await now.textContent()).startsWith("Version 0.3.0-beta.1 "), "the beta");
+  assert.equal((await ask("state")).preferences.beta, true);
+  await shot("settings");
+  await beta.uncheck();
+  await until(async () => (await now.textContent()).startsWith("Version 0.2.0 "), "the release");
+  ok("betas come only while they are wanted");
+  await page.keyboard.press("Escape");
+  // The window is taken off the page just after the key.
+  await until(async () => (await settings.count()) === 0, "Settings to close");
 
   await page.getByRole("button", { name: "Restart to update" }).click();
   await says("Installing the update");
@@ -47,8 +65,10 @@ await app.run(async () => {
 delete process.env.UPDATE;
 app = await open("Bread 18", 4, said, false);
 await app.run(async () => {
+  await app.page.getByRole("button", { name: "Settings", exact: true }).click();
+  await app.page.getByText("Castcutter 0.").last().waitFor();
   await app.page.waitForTimeout(500);
-  assert.equal(await app.page.getByLabel("Update automatically").isVisible(), false);
+  for (const name of ["Update automatically", "Beta updates"]) assert.equal(await app.page.getByLabel(name).isVisible(), false);
   await app.shot("no-updates");
   app.ok("a build without updates shows only its version");
 });

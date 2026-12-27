@@ -49,7 +49,7 @@ await run(async () => {
   await page.locator("#tune.more").waitFor();
   await page.locator("#tune").evaluate((node) => (node.scrollTop = node.scrollHeight));
   await page.locator("#tune:not(.more)").waitFor();
-  await page.getByText("Playback").click({ trial: true });
+  await page.getByRole("button", { name: "Name and tracks" }).click({ trial: true });
   ok("a panel that goes on below its edge fades out there");
 
   // With every cut answered, what is said then is not under the settings.
