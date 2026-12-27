@@ -39,6 +39,7 @@ pull request. The Release workflow warns if other files have changed since the n
 
 The Beta workflow builds `main` every night that it has changed, and publishes it as a GitHub pre-release.
 To get one now: Actions, Beta, Run workflow (`force` builds even if nothing changed).
+There are none while the version in `main` is not published yet.
 
 - **Version**: `X.Y.Z-beta.<UTC date and time>`, where `X.Y.Z` is the next patch version. It is after the
   last release and before the next one. It is only written into that build, never committed.

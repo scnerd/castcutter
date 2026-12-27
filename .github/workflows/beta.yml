@@ -45,10 +45,19 @@ jobs:
         id: plan
         env:
           FORCE: ${{ inputs.force || false }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ "$GITHUB_REF" != refs/heads/main ]; then
             echo "::error::betas are only built from main"
             exit 1
+          fi
+          # A beta comes after the version in main, so that one has to be out.
+          release=v$(uv run --quiet scripts/release.py version)
+          out=$(gh release list --exclude-drafts --limit 200 --json tagName --jq '.[].tagName')
+          if ! grep -qxF "$release" <<< "$out"; then
+            echo "::notice::no beta: $release is not published yet"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           # The last beta, or a release, has its tag on the commit that it was built from.
           tags=$(git tag --points-at HEAD --list 'v*' | xargs)
