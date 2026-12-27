@@ -1,0 +1,61 @@
+name: Speech models
+
+# Puts the speech model on a GitHub release of its own, from where the app downloads it
+# (docs/release.md, The speech model). Started by hand from main, once for each set of models. The
+# release is a pre-release, so that `releases/latest`, where the app looks for updates, never points at
+# it. Its files never change: another model gets the next number.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: speech-models
+  cancel-in-progress: false
+
+env:
+  TAG: speech-models-1
+  FILE: ggml-large-v3-turbo-q5_0.bin
+  SHA256: 394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2
+  # The address names one commit, so what is there cannot change.
+  SOURCE: https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1
+
+jobs:
+  publish:
+    name: publish
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Publish it, unless it is there
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::notice::$TAG is there already"
+            exit 0
+          fi
+          mkdir "$RUNNER_TEMP/models"
+          curl -fsSL --retry 4 -o "$RUNNER_TEMP/models/$FILE" "$SOURCE/$FILE"
+          echo "$SHA256  $RUNNER_TEMP/models/$FILE" | sha256sum --check
+          cp crates/editor-app/notices/openai-whisper-models-LICENSE.txt "$RUNNER_TEMP/models/LICENSE.txt"
+          {
+            echo "The speech model that Castcutter downloads when it first starts. This is not a version of the app."
+            echo
+            echo "It is OpenAI's Whisper (large-v3-turbo), as converted by the whisper.cpp project, under the MIT licence."
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" "$RUNNER_TEMP/models"/* --prerelease --target "$GITHUB_SHA" \
+            --title "Speech models 1" --notes-file "$RUNNER_TEMP/notes.md"
+
+      - name: It can be downloaded in parts, as the app does
+        run: |
+          at="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$FILE"
+          code=$(curl -sSL --retry 4 -r 1000-1999 -o part -w '%{http_code} %{size_download}' "$at")
+          echo "$code"
+          [ "$code" = "206 1000" ]
