@@ -7,11 +7,12 @@
 //! Given a URL, it downloads the model from there, as the app does.
 //!
 //! With `UPDATE` set to a version, it goes through the stages of an update to that when asked to,
-//! which only the app's own window can really do. `none` finds that there is none.
+//! which only the app's own window can really do. `none` finds that there is none, and `offline` that
+//! the server cannot be found. A bug report then goes nowhere, too.
 
 use editor_core::Span;
 use editor_find::Word;
-use editor_project::{Library, Model, ModelFile, samples};
+use editor_project::{Library, Model, ModelFile, NetError, samples};
 use editor_ui::{Answer, Stage, Studio, Updates};
 use editor_words::PROMPT;
 use serde_json::Value;
@@ -80,13 +81,20 @@ impl Window {
                 self.updates.set(Stage::Ready(version.into()));
             }
             "/api/updates" => {}
+            "/api/report_bug" => return Some(Answer::json(&Value::Null)),
             "/api/update" if self.updates.begin() => {
                 let Self { version, updates } = self.clone();
+                let studio = studio.clone();
                 std::thread::spawn(move || {
                     let wait = || std::thread::sleep(Duration::from_millis(800));
                     wait();
                     if version == "none" {
                         return updates.set(Stage::UpToDate);
+                    }
+                    if version == "offline" {
+                        let why = NetError::Dns.failed("Could not check for updates.", "UPDATE");
+                        studio.note(&why);
+                        return updates.set(Stage::Failed(why));
                     }
                     updates.set(Stage::Downloading(version.clone()));
                     wait();

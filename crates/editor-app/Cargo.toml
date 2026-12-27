@@ -20,6 +20,7 @@ desktop = [
   "dep:editor-audio",
   "dep:editor-ui",
   "dep:editor-words",
+  "dep:reqwest",
   "dep:tauri",
   "dep:tauri-build",
   "dep:tauri-plugin-dialog",
@@ -38,6 +39,8 @@ editor-ui = { workspace = true, optional = true }
 editor-words = { workspace = true, optional = true }
 semver.workspace = true
 serde_json.workspace = true
+# The one that the updater uses, set up by it.
+reqwest = { version = "0.13", default-features = false, optional = true }
 tauri = { version = "2", optional = true }
 tauri-plugin-dialog = { version = "2", optional = true }
 tauri-plugin-opener = { version = "2", optional = true }

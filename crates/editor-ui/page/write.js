@@ -4,6 +4,7 @@ import { clock } from "/draw.js";
 import * as editor from "/editor.js";
 import { go, tuner, update } from "/editor.js";
 import { cutsTab, outcome, soundsTab, tabOf, title } from "/pass.js";
+import { detail } from "/report.js";
 import { stateOf } from "/scores.js";
 
 let root = null;
@@ -37,7 +38,7 @@ function kept(p, gone, reveal) {
       "p",
       { id: "copy", "aria-live": "polite" },
       copy?.error
-        ? `The cut copy could not be saved: ${copy.error}. Your answers are safe.`
+        ? editor.unsaved(copy.error)
         : copy?.busy
           ? "Writing the cut copy..."
           : !copy?.path
@@ -48,6 +49,7 @@ function kept(p, gone, reveal) {
               ? `${last} Up to date.`
               : `${last || ""} Out of date.`,
     ),
+    detail(copy?.error) || "",
     copy?.path ? el("p", { class: "path" }, copy.path) : "",
     copy?.left
       ? el("p", {}, `You changed ${name(copy.left)}, so it is left alone.`)
@@ -139,7 +141,8 @@ export function render() {
       try {
         await ask("reveal", path);
       } catch (error) {
-        say(error.status === 404 ? "This only works in the app's own window." : error.message);
+        if (error.status === 404) say("This only works in the app's own window.");
+        else say(error.message, error);
       }
     });
   const written = () => [

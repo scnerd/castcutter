@@ -3,6 +3,7 @@
 import { ask, attempt, button, el, state } from "/app.js";
 import { readColours } from "/draw.js";
 import * as editor from "/editor.js";
+import { detail, report } from "/report.js";
 import { again as tips } from "/tips.js";
 import { hint } from "/tune.js";
 
@@ -86,12 +87,16 @@ const helper = (name, text, more = {}) => [
 export function updates(known = () => {}) {
   const says = el("span", { role: "status" });
   const act = button("", async () => draw(await attempt(() => ask("update"))), { class: "link" });
-  const box = el("div", { class: "row updates", hidden: true }, says, act);
+  const why = el("span", { class: "why" });
+  const box = el("div", { class: "row updates", hidden: true }, says, act, why);
   const draw = (now) => {
     if (!now) return;
     box.hidden = false;
     if (says.textContent !== now.says) says.textContent = now.says;
     says.hidden = !now.says;
+    const broke = detail(now.error);
+    if (why.textContent !== (broke?.textContent ?? "")) why.replaceChildren(broke ?? "");
+    why.hidden = !broke;
     act.textContent = now.button || "";
     act.hidden = !now.button;
     known(now);
@@ -167,6 +172,7 @@ function open(back) {
       ),
     ),
     versions(),
+    section("Help", report()),
   );
   document.body.append(box);
   box.showModal();

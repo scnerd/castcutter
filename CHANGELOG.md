@@ -7,6 +7,17 @@ person using the app would notice.
 
 ## [Unreleased]
 
+### Added
+
+- "Report a bug", on the start page, in Settings and beside errors: fills in a form on GitHub with the
+  version, the system and recent error codes, and shows all of it first.
+
+### Changed
+
+- When something breaks, the message has a code and the actual cause, such as
+  "UPDATE-DNS: DNS lookup failed". The codes are listed in docs/errors.md.
+- A check for updates gives up after 30 seconds without an answer.
+
 ## [0.1.0] - 2026-12-27
 
 ### Added

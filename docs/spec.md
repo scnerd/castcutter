@@ -173,6 +173,15 @@ Rules carry an id so tests can name them. Never reuse an id.
   first start checks that model and keeps it with the app's other things, so that updates, which come
   without it, leave it there. If it is damaged, it is downloaded after all.
 
+- **S8** A bug report starts in the app and is posted by the person, on GitHub, where anyone can read
+  it. The app fills in its version, the system, how the speech model is and, unless the person leaves
+  them out, the last codes and causes (S9). It shows exactly that first. It never has a path, a name,
+  anything that was said, or an address that the person typed.
+
+- **S9** When something breaks, the person is told what, and what to do, with a code and the cause
+  under it. The [codes](errors.md) tell apart what is worth telling apart, such as no DNS, no answer
+  and no release. What the app only refuses has no code: the message says it all.
+
 ### Finding ums
 
 - **F1** Ums are found by Whisper, prompted to keep them.

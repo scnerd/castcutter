@@ -20,6 +20,10 @@ does not need it.
 - [docs/spec.md](docs/spec.md): what is settled, with numbered rules the tests name
 - [CONTEXT.md](CONTEXT.md): vocabulary, on top of Castcorder's
 
+Something wrong? **Report a bug** in the app, or
+[on GitHub](https://github.com/scnerd/castcutter/issues/new?template=bug_report.yml).
+[docs/errors.md](docs/errors.md) lists the error codes.
+
 ## Working on it
 
 Needs Rust (pinned by `rust-toolchain.toml`), [Task](https://taskfile.dev),

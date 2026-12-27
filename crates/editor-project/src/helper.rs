@@ -2,7 +2,7 @@
 //! list of phrases would find (L6). It is asked only when the person says so, and gets words, never
 //! sound.
 
-use crate::{Audio, Result};
+use crate::{Audio, NetError, ProjectError, Result};
 use editor_core::Span;
 use editor_find::{FoundPart, PartKind, Speaker, Word, is_um};
 use serde::{Deserialize, Serialize};
@@ -181,6 +181,20 @@ impl Passage {
     }
 }
 
+fn no_answer() -> ProjectError {
+    ProjectError::failed(
+        "The language model did not answer in the form it was asked for.",
+        "LLM-ANSWER",
+        "not the JSON that was asked for",
+    )
+}
+
+/// Only the person sees the address: it is of their own choice.
+fn lost(url: &str, error: ureq::Error) -> ProjectError {
+    let what = format!("The language model at {url} cannot be reached.");
+    NetError::from(error).failed(&what, "LLM")
+}
+
 /// Reads the model's answer. Models like to wrap JSON in words, and now and then name lines that
 /// are not there.
 fn understand(
@@ -189,10 +203,8 @@ fn understand(
     window: &std::ops::Range<usize>,
 ) -> Result<Vec<FoundPart>> {
     let json = (answer.find('{').zip(answer.rfind('}'))).filter(|(from, to)| from < to);
-    let (from, to) =
-        json.ok_or("the language model did not answer in the form it was asked for")?;
-    let answer: Answer = serde_json::from_str(&answer[from..=to])
-        .map_err(|_| "the language model did not answer in the form it was asked for")?;
+    let (from, to) = json.ok_or_else(no_answer)?;
+    let answer: Answer = serde_json::from_str(&answer[from..=to]).map_err(|_| no_answer())?;
     let there =
         |p: &Passage| p.first <= p.last && window.contains(&p.first) && window.contains(&p.last);
     let likely = |p: &Passage| p.sure >= 50.0 && p.last - p.first < LINES;
@@ -241,11 +253,9 @@ impl Helper {
             if !self.key.trim().is_empty() {
                 request = request.header("Authorization", format!("Bearer {}", self.key.trim()));
             }
-            let mut answer = request
-                .send(body.to_string())
-                .map_err(|e| format!("the language model at {url} cannot be reached: {e}"))?;
+            let mut answer = request.send(body.to_string()).map_err(|e| lost(&url, e))?;
             let text = answer.body_mut().read_to_string();
-            Ok((answer.status().as_u16(), text.map_err(|e| e.to_string())?))
+            Ok((answer.status().as_u16(), text.map_err(|e| lost(&url, e))?))
         };
         let (mut status, mut answer) = send(&body)?;
         if status == 400 {
@@ -267,10 +277,14 @@ impl Helper {
                 .or(answer.as_str())
                 .unwrap_or_default();
             let why: String = why.chars().take(200).collect();
-            return Err(format!("{} answered {status}: {why}", self.model).into());
+            return Err(ProjectError::failed(
+                format!("{} answered {status}: {why}", self.model),
+                format!("LLM-HTTP-{status}"),
+                NetError::Status(status).to_string(),
+            ));
         }
         let text = answer["choices"][0]["message"]["content"].as_str();
-        Ok(text.ok_or("the language model gave no answer")?.into())
+        Ok(text.ok_or_else(no_answer)?.into())
     }
 
     /// Asks about the whole episode, window by window. `progress` is told how far it is, 0 to 1,

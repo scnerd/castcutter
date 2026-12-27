@@ -4,11 +4,12 @@
 //! other build has no updates, and its page shows none.
 
 use editor_app::{is_beta, newer};
+use editor_project::{NetError, ProjectError};
 use editor_ui::{Answer, Stage, Studio, Updates};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 use tauri::{AppHandle, Manager, Url};
-use tauri_plugin_updater::{Update, UpdaterExt};
+use tauri_plugin_updater::{Error, Update, UpdaterExt};
 
 /// How long to wait before looking again.
 const EVERY: Duration = Duration::from_secs(6 * 60 * 60);
@@ -16,8 +17,11 @@ const EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 /// A Linux package needs a password, which nobody expects to be asked for on closing the app.
 const ON_CLOSE: bool = !cfg!(target_os = "linux");
 
-const NOT_FOUND: &str = "Could not check for updates. Check the internet connection.";
-const NOT_DOWNLOADED: &str = "The update could not be downloaded. Check the internet connection.";
+/// How long a server may take to say what the newest version is.
+const PATIENCE: Duration = Duration::from_secs(30);
+
+const NOT_FOUND: &str = "Could not check for updates.";
+const NOT_DOWNLOADED: &str = "The update could not be downloaded.";
 const NOT_INSTALLED: &str = "The update could not be installed.";
 
 /// An update that is here and was signed with the project's key.
@@ -59,6 +63,12 @@ fn beta_endpoints(app: &AppHandle) -> Vec<Url> {
     (given.into_iter().flatten())
         .filter_map(|url| url.as_str()?.parse().ok())
         .collect()
+}
+
+/// Where this build finds releases.
+fn release_endpoint(app: &AppHandle) -> Option<String> {
+    let updater = app.config().plugins.0.get("updater")?;
+    updater["endpoints"][0].as_str().map(Into::into)
 }
 
 /// Whether the person wants betas.
@@ -135,8 +145,103 @@ pub fn track(app: &AppHandle) -> Answer {
     Answer::json(&shared.updates.page())
 }
 
+/// What an error of the updater means. `what` is what did not work.
+fn explain(what: &str, error: &Error) -> ProjectError {
+    let failed = |why: &str, code: &str, cause: &str| {
+        ProjectError::failed(format!("{what} {why}"), code, cause)
+    };
+    match error {
+        Error::Reqwest(error) if error.is_decode() => failed(
+            "The server gave an unexpected answer.",
+            "UPDATE-ANSWER",
+            "the list of versions is not JSON",
+        ),
+        Error::Reqwest(error) => of_client(error).failed(what, "UPDATE"),
+        // All it says about a download is a text with the status in it.
+        Error::Network(text) => {
+            let status = text.split(' ').find_map(|word| word.parse().ok());
+            let error = status.map_or(NetError::Other("download failed".into()), NetError::Status);
+            error.failed(what, "UPDATE")
+        }
+        Error::TargetNotFound(_) | Error::TargetsNotFound(_) => failed(
+            "It has no installer for this system.",
+            "UPDATE-NO-INSTALLER",
+            "not in the list of versions",
+        ),
+        Error::Minisign(_)
+        | Error::Base64(_)
+        | Error::SignatureUtf8(_)
+        | Error::SignedVersionMismatch { .. }
+        | Error::MissingSignedVersion => failed(
+            "It is not signed by Castcutter, so it was not used.",
+            "UPDATE-SIGNATURE",
+            &name(error),
+        ),
+        Error::AuthenticationFailed => failed(
+            "The password was not given.",
+            "UPDATE-PASSWORD",
+            &name(error),
+        ),
+        Error::Io(error) => failed(
+            "A file could not be written.",
+            "UPDATE-FILE",
+            &error.kind().to_string(),
+        ),
+        error => failed(
+            "Something unexpected happened.",
+            "UPDATE-FAILED",
+            &name(error),
+        ),
+    }
+}
+
+/// An error's own name in the code. Its text can have a path in it.
+fn name(error: &Error) -> String {
+    let all = format!("{error:?}");
+    let name = all.split(|c: char| !c.is_alphanumeric()).next();
+    name.unwrap_or_default().into()
+}
+
+/// What an error of the updater's HTTP client means.
+fn of_client(error: &reqwest::Error) -> NetError {
+    if error.is_timeout() {
+        NetError::Timeout
+    } else {
+        NetError::of(error)
+    }
+}
+
+/// What is wrong with the answer to a request for `url`, if anything is.
+fn trouble_at(url: &str) -> Option<NetError> {
+    // The same client as the updater's, since another may trust other certificates.
+    let ask = async {
+        let client = reqwest::Client::builder().timeout(PATIENCE).build()?;
+        client.get(url).send().await
+    };
+    match tauri::async_runtime::block_on(ask) {
+        Ok(answer) if answer.status().is_success() => None,
+        Ok(answer) => Some(NetError::Status(answer.status().as_u16())),
+        Err(error) => Some(of_client(&error)),
+    }
+}
+
+/// The updater does not say what it was told instead of the newest version, so this asks once more.
+fn no_answer(url: Option<&str>) -> ProjectError {
+    match url.and_then(trouble_at) {
+        // GitHub has no such page as long as nothing is published.
+        Some(NetError::Status(404)) => ProjectError::failed(
+            format!("{NOT_FOUND} No published version was found."),
+            "UPDATE-NO-RELEASE",
+            NetError::Status(404).to_string(),
+        ),
+        Some(error) => error.failed(NOT_FOUND, "UPDATE"),
+        // It works by now.
+        None => NetError::Other("no answer the first time".into()).failed(NOT_FOUND, "UPDATE"),
+    }
+}
+
 /// Finds the newest release, or the newest beta if that is newer and wanted.
-fn find(app: &AppHandle, beta: bool) -> tauri_plugin_updater::Result<Option<Update>> {
+fn find(app: &AppHandle, beta: bool) -> Result<Option<Update>, ProjectError> {
     let release = find_at(app, None);
     let endpoints = beta_endpoints(app);
     if !beta || endpoints.is_empty() {
@@ -151,13 +256,18 @@ fn find(app: &AppHandle, beta: bool) -> tauri_plugin_updater::Result<Option<Upda
 }
 
 /// Finds an update at `endpoints`, or where releases are.
-fn find_at(
-    app: &AppHandle,
-    endpoints: Option<Vec<Url>>,
-) -> tauri_plugin_updater::Result<Option<Update>> {
-    let updater = app.updater_builder();
+fn find_at(app: &AppHandle, endpoints: Option<Vec<Url>>) -> Result<Option<Update>, ProjectError> {
+    let url = match &endpoints {
+        Some(endpoints) => endpoints.first().map(Url::to_string),
+        None => release_endpoint(app),
+    };
+    let explain = |error| match error {
+        Error::ReleaseNotFound => no_answer(url.as_deref()),
+        error => explain(NOT_FOUND, &error),
+    };
+    let updater = app.updater_builder().timeout(PATIENCE);
     let updater = match endpoints {
-        Some(endpoints) => updater.endpoints(endpoints)?,
+        Some(endpoints) => updater.endpoints(endpoints).map_err(explain)?,
         None => updater,
     };
     // The setup program shows no window of its own.
@@ -166,12 +276,14 @@ fn find_at(
     } else {
         updater
     };
-    tauri::async_runtime::block_on(updater.build()?.check())
+    let updater = updater.build().map_err(explain)?;
+    tauri::async_runtime::block_on(updater.check()).map_err(explain)
 }
 
 /// Downloads an update. This checks its signature too.
-fn download(update: Update) -> tauri_plugin_updater::Result<Downloaded> {
-    let bytes = tauri::async_runtime::block_on(update.download(|_, _| {}, || {}))?;
+fn download(update: Update) -> Result<Downloaded, ProjectError> {
+    let bytes = tauri::async_runtime::block_on(update.download(|_, _| {}, || {}))
+        .map_err(|error| explain(NOT_DOWNLOADED, &error))?;
     Ok(Downloaded { update, bytes })
 }
 
@@ -179,7 +291,8 @@ fn download(update: Update) -> tauri_plugin_updater::Result<Downloaded> {
 /// the next look may well work.
 fn look(app: &AppHandle, asked: bool) {
     let shared = app.state::<Shared>();
-    let failed = |why| {
+    let failed = |why: ProjectError| {
+        app.state::<Studio>().note(&why);
         let stage = if asked {
             Stage::Failed(why)
         } else {
@@ -190,7 +303,7 @@ fn look(app: &AppHandle, asked: bool) {
     let update = match find(app, wants_beta(app)) {
         Ok(Some(update)) => update,
         Ok(None) => return shared.updates.set(Stage::UpToDate),
-        Err(_) => return failed(NOT_FOUND),
+        Err(why) => return failed(why),
     };
     let version = update.version.clone();
     shared.updates.set(Stage::Downloading(version.clone()));
@@ -204,7 +317,7 @@ fn look(app: &AppHandle, asked: bool) {
                 shared.drop_beta();
             }
         }
-        Err(_) => failed(NOT_DOWNLOADED),
+        Err(why) => failed(why),
     }
 }
 
@@ -213,10 +326,11 @@ fn look(app: &AppHandle, asked: bool) {
 fn restart(app: &AppHandle, downloaded: Downloaded) {
     match downloaded.update.install(&downloaded.bytes) {
         Ok(()) => app.restart(),
-        Err(_) => app
-            .state::<Shared>()
-            .updates
-            .set(Stage::Failed(NOT_INSTALLED)),
+        Err(error) => {
+            let why = explain(NOT_INSTALLED, &error);
+            app.state::<Studio>().note(&why);
+            app.state::<Shared>().updates.set(Stage::Failed(why));
+        }
     }
 }
 
