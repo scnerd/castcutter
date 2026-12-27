@@ -111,6 +111,39 @@ function download() {
   return box;
 }
 
+// Which version this is, and how far a newer one is. Only the app's own window has those.
+function about() {
+  const says = el("span", { role: "status" });
+  const act = button("", async () => draw(await attempt(() => ask("update"))), { class: "link" });
+  const auto = el("input", {
+    type: "checkbox",
+    onchange: async () => {
+      const kept = await attempt(() => ask("preferences", { ...state.preferences, updates: auto.checked }));
+      if (kept) state.preferences = kept;
+      auto.checked = state.preferences.updates;
+    },
+    checked: state.preferences.updates,
+  });
+  const more = el("div", { class: "row", hidden: true }, says, act, el("label", { class: "tick" }, auto, "Update automatically"));
+  const box = el("footer", { id: "about", class: "soft" }, el("span", {}, `Castcutter ${state.version}`), more);
+  const draw = (now) => {
+    if (!now) return;
+    more.hidden = false;
+    if (says.textContent !== now.says) says.textContent = now.says;
+    says.hidden = !now.says;
+    act.textContent = now.button || "";
+    act.hidden = !now.button;
+  };
+  const look = async () => {
+    const now = await ask("updates").catch((error) => (error.status === 404 ? null : undefined));
+    if (now === null) return;
+    draw(now);
+    setTimeout(() => box.isConnected && look(), 500);
+  };
+  look();
+  return box;
+}
+
 function home() {
   const typed = el("input", {
     type: "text",
@@ -183,6 +216,7 @@ function home() {
       state.model ? download() : null,
       recent.length ? el("h2", {}, "Episodes") : null,
       recent.length ? el("ul", { class: "recent" }, ...recent) : null,
+      about(),
     ),
   );
 }

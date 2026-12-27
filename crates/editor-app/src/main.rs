@@ -2,6 +2,8 @@
 //! nothing listens on the network.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod updates;
+
 use editor_app::{Pick, home, model, start_in};
 use editor_audio::Source;
 use editor_ui::{Answer, Studio};
@@ -10,7 +12,7 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tauri::http::{Response, header};
-use tauri::{AppHandle, DragDropEvent, Manager, WebviewUrl, WindowEvent};
+use tauri::{AppHandle, DragDropEvent, Manager, RunEvent, WebviewUrl, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 use tauri_plugin_opener::OpenerExt;
 
@@ -74,6 +76,7 @@ fn answer(app: &AppHandle, studio: &Studio, path: &str, query: &str) -> Answer {
                 Err(error) => Answer::refused(500, &error.to_string()),
             }
         }
+        "/api/updates" | "/api/update" => updates::answer(app, studio, path == "/api/update"),
         _ => studio.answer(path, query),
     }
 }
@@ -105,7 +108,7 @@ fn try_listening(folder: &Path, recording: &str) -> Result<String, String> {
 fn main() {
     // For checking an installed app: `--smoke FOLDER` keeps its things in FOLDER and stops once
     // the page has started, `--smoke-words RECORDING FOLDER` writes one recording down with the
-    // speech model that is kept in FOLDER.
+    // speech model that is kept in FOLDER, and `--smoke-update` installs the newest version.
     let args: Vec<String> = std::env::args().skip(1).collect();
     let given = |flag: &str| match &args[..] {
         [first, value] if first == flag => Some(value.clone()),
@@ -118,9 +121,10 @@ fn main() {
         }
         _ => None,
     };
+    let smoke_update = args == ["--smoke-update"];
     let smoke = smoke_folder.is_some();
     let mut app = tauri::Builder::default();
-    if !smoke && smoke_words.is_none() {
+    if !smoke && smoke_words.is_none() && !smoke_update {
         // Two at once would write over each other's answers.
         app = app.plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window(WINDOW) {
@@ -161,6 +165,11 @@ fn main() {
                 }
                 std::process::exit(0);
             }
+            updates::register(app.handle())?;
+            if smoke_update {
+                println!("UPDATE_{}", updates::try_updating(app.handle()));
+                std::process::exit(0);
+            }
             let folder = match smoke_folder {
                 Some(folder) => folder.into(),
                 None => home(app.path().app_local_data_dir()?),
@@ -170,6 +179,7 @@ fn main() {
             // So that it is here by the time that someone wants to listen to an episode.
             if !smoke {
                 speech.fetch();
+                updates::watch(app.handle());
             }
             let page = format!("{SCHEME}://localhost/").parse()?;
             // Most of the screen, since the tracks take whatever room there is.
@@ -216,5 +226,9 @@ fn main() {
             }
         })
         .build(tauri::generate_context!());
-    app.expect("the app could not start").run(|_, _| {});
+    app.expect("the app could not start").run(|app, event| {
+        if matches!(event, RunEvent::Exit) {
+            updates::install_on_close(app);
+        }
+    });
 }

@@ -38,6 +38,9 @@ jobs:
       - name: Hygiene hooks
         run: task hygiene
 
+      - name: The version, its copies and the changelog
+        run: task release:check
+
   check:
     name: check (${{ matrix.os }})
     strategy:

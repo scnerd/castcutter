@@ -140,6 +140,8 @@ pub struct Preferences {
     pub follow: bool,
     /// `system`, `dark` or `light`.
     pub theme: String,
+    /// Look for a newer version of the app, and download it.
+    pub updates: bool,
     /// The tips that were shown.
     pub tips: Vec<String>,
 }
@@ -158,6 +160,7 @@ impl Default for Preferences {
             wrong: 0.05,
             follow: true,
             theme: "system".into(),
+            updates: true,
             tips: Vec::new(),
         }
     }
