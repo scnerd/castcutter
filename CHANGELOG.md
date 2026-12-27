@@ -7,6 +7,8 @@ person using the app would notice.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-27
+
 ### Added
 
 - The first version: opens an Audition session or the recordings, finds ums, long pauses, retakes,
@@ -18,3 +20,6 @@ person using the app would notice.
 - Castcutter updates itself: a newer version is downloaded in the background and installed when you
   close the app, or at once with "Restart to update" on the start page. "Update automatically" turns
   the checks off.
+
+[0.1.0]: https://github.com/scnerd/castcutter/releases/tag/v0.1.0
+[unreleased]: https://github.com/scnerd/castcutter/compare/v0.1.0...HEAD
