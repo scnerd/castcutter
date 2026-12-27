@@ -266,14 +266,14 @@ details > summary {
 .download {
   margin-top: 16px;
 }
-#about {
+#version {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
   align-items: center;
   margin-top: 24px;
 }
-#about .tick {
+#version .tick {
   margin-left: 12px;
 }
 progress {

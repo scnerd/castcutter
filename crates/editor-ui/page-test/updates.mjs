@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { open } from "./app.mjs";
 
 const said = { Ann: [["well", 1, 2]] };
-const about = "#about";
+const about = "#version";
 
 process.env.UPDATE = "0.2.0";
 let app = await open("Bread 16", 4, said, false);

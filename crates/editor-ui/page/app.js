@@ -125,7 +125,7 @@ function about() {
     checked: state.preferences.updates,
   });
   const more = el("div", { class: "row", hidden: true }, says, act, el("label", { class: "tick" }, auto, "Update automatically"));
-  const box = el("footer", { id: "about", class: "soft" }, el("span", {}, `Castcutter ${state.version}`), more);
+  const box = el("footer", { id: "version", class: "soft" }, el("span", {}, `Castcutter ${state.version}`), more);
   const draw = (now) => {
     if (!now) return;
     more.hidden = false;
