@@ -41,6 +41,7 @@ tasks:
       - node crates/editor-ui/page-test/lines.mjs
       - node crates/editor-ui/page-test/sound.mjs
       - node crates/editor-ui/page-test/wait.mjs
+      - node crates/editor-ui/page-test/model.mjs
       - node crates/editor-ui/page-test/tabs.mjs
       - node crates/editor-ui/page-test/line.mjs
       - node crates/editor-ui/page-test/fit.mjs
@@ -76,3 +77,22 @@ tasks:
     desc: Clippy for the desktop app
     cmds:
       - cargo clippy --locked -p editor-app --features desktop --all-targets -- -D warnings
+
+  licenses:
+    desc: Gathers the licences the installers ship (needs cargo-about)
+    dir: crates/editor-app
+    vars:
+      FEATURES: '{{.FEATURES | default "desktop,vulkan"}}'
+    cmds:
+      - mkdir -p licenses
+      - cp notices/openai-whisper-models-LICENSE.txt notices/vulkan-loader-LICENSE.txt notices/whisper.cpp-and-ggml-LICENSE.txt licenses/
+      - cargo about generate --locked --features {{.FEATURES}} --fail -o licenses/rust-crates.html about.hbs
+
+  bundle:
+    desc: Builds the installers (unsigned) for this system, after licenses
+    dir: crates/editor-app
+    vars:
+      FEATURES: '{{.FEATURES | default "desktop"}}'
+      EXTRA_CONFIG: '{{.EXTRA_CONFIG | default ""}}'
+    cmds:
+      - cargo tauri build --config tauri.bundle.conf.json {{.EXTRA_CONFIG}} --features {{.FEATURES}} {{.CLI_ARGS}}

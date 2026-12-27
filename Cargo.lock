@@ -958,6 +958,7 @@ name = "editor-app"
 version = "0.1.0"
 dependencies = [
  "editor-audio",
+ "editor-project",
  "editor-ui",
  "editor-words",
  "serde_json",
@@ -966,6 +967,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
+ "tempfile",
 ]
 
 [[package]]
@@ -1027,6 +1029,7 @@ dependencies = [
  "rustfft",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "thiserror 2.0.24",
  "ureq",

@@ -144,6 +144,15 @@ Rules carry an id so tests can name them. Never reuse an id.
   recording is never written to: the cut copy plays copies that hold the same samples. For a FLAC
   the markers are in an `.xmp` file beside the copy, as Audition has them; for a WAV, inside it.
 
+### Starting
+
+- **S1** The speech model is downloaded once, when the app first starts, and checked before it is
+  used. What was lost on the way is asked for again, and a download that was stopped goes on where it
+  was. An episode that needs it waits, and says so. Everything else works meanwhile.
+
+- **S2** What the app kept under its earlier name is copied the first time that it starts, and the
+  earlier folder is left as it is. If that fails, the app works in the earlier folder until it can.
+
 ### Finding ums
 
 - **F1** Ums are found by Whisper, prompted to keep them.

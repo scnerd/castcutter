@@ -8,6 +8,8 @@ go on editing in Audition or Audacity. Your recordings and sessions are never ch
 - Every cut is yours: drag its edges, accept, reject, or leave a marker for later.
 - Everything runs on your computer, the speech recognition too. It wants a graphics card; without
   one, expect listening to take hours.
+- The speech model (574 MB) is downloaded once, when the app first starts. Nothing else goes over the
+  network, unless you set up a language model of your own.
 - What you answer adjusts the rest of the episode, and the show's next one.
 
 It goes well with [Castcorder](https://github.com/scnerd/castcorder), which records podcasts, but

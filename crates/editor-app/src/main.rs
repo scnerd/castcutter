@@ -2,12 +2,12 @@
 //! nothing listens on the network.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use editor_app::{Pick, model, start_in};
+use editor_app::{Pick, home, model, start_in};
 use editor_audio::Source;
 use editor_ui::{Answer, Studio};
 use editor_words::{Listener, PROMPT};
 use serde_json::{Value, json};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tauri::http::{Response, header};
 use tauri::{AppHandle, DragDropEvent, Manager, WebviewUrl, WindowEvent};
@@ -20,14 +20,6 @@ const WINDOW: &str = "main";
 /// What wry gives WebView2 when nothing else is asked for.
 const WRY_ARGUMENTS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
     --autoplay-policy=no-user-gesture-required";
-
-/// Where the installers put the model: the app's resources, which Linux and macOS keep apart from
-/// the program. A build that was not installed finds it beside itself.
-fn folders(app: &AppHandle) -> Vec<PathBuf> {
-    let beside = std::env::current_exe().ok();
-    let beside = beside.and_then(|exe| Some(exe.parent()?.to_owned()));
-    (app.path().resource_dir().ok().into_iter().chain(beside)).collect()
-}
 
 /// Shows a file dialog and gives the paths that were chosen, none if it was cancelled.
 fn pick(app: &AppHandle, pick: &Pick) -> Vec<PathBuf> {
@@ -97,10 +89,12 @@ fn give(app: &AppHandle, paths: &[PathBuf]) {
     }
 }
 
-/// Has the shipped model write down a recording, to see that it works on this machine.
-fn try_listening(app: &AppHandle, recording: &str) -> Result<String, String> {
-    let model = model(&folders(app)).ok_or("there is no model")?;
-    let mut listener = Listener::load(&model).map_err(|e| e.to_string())?;
+/// Has the speech model write down a recording, to see that both work on this machine. The model
+/// is kept in `folder`, and downloaded if it is not there.
+fn try_listening(folder: &Path, recording: &str) -> Result<String, String> {
+    let path = model(folder).wait(|_| true).map_err(|e| e.to_string())?;
+    let mut listener =
+        Listener::load(&path.ok_or("there is no model")?).map_err(|e| e.to_string())?;
     let mut source = Source::open(recording.as_ref()).map_err(|e| e.to_string())?;
     let words = listener.words(&mut source, PROMPT, |_| true);
     let words = words.map_err(|e| e.to_string())?;
@@ -110,13 +104,20 @@ fn try_listening(app: &AppHandle, recording: &str) -> Result<String, String> {
 
 fn main() {
     // For checking an installed app: `--smoke FOLDER` keeps its things in FOLDER and stops once
-    // the page has started, `--smoke-words RECORDING` writes one recording down.
+    // the page has started, `--smoke-words RECORDING FOLDER` writes one recording down with the
+    // speech model that is kept in FOLDER.
     let args: Vec<String> = std::env::args().skip(1).collect();
     let given = |flag: &str| match &args[..] {
         [first, value] if first == flag => Some(value.clone()),
         _ => None,
     };
-    let (smoke_words, smoke_folder) = (given("--smoke-words"), given("--smoke"));
+    let smoke_folder = given("--smoke");
+    let smoke_words = match &args[..] {
+        [first, recording, folder] if first == "--smoke-words" => {
+            Some((recording.clone(), PathBuf::from(folder)))
+        }
+        _ => None,
+    };
     let smoke = smoke_folder.is_some();
     let mut app = tauri::Builder::default();
     if !smoke && smoke_words.is_none() {
@@ -153,9 +154,8 @@ fn main() {
             });
         })
         .setup(move |app| {
-            let handle = app.handle();
-            if let Some(recording) = smoke_words {
-                match try_listening(handle, &recording) {
+            if let Some((recording, folder)) = smoke_words {
+                match try_listening(&folder, &recording) {
                     Ok(words) => println!("WORDS_OK {words}"),
                     Err(error) => println!("WORDS_FAILED {error}"),
                 }
@@ -163,9 +163,14 @@ fn main() {
             }
             let folder = match smoke_folder {
                 Some(folder) => folder.into(),
-                None => app.path().app_local_data_dir()?,
+                None => home(app.path().app_local_data_dir()?),
             };
-            app.manage(Studio::open(&folder, model(&folders(handle)))?);
+            let speech = model(&folder);
+            app.manage(Studio::open(&folder, speech.clone())?);
+            // So that it is here by the time that someone wants to listen to an episode.
+            if !smoke {
+                speech.fetch();
+            }
             let page = format!("{SCHEME}://localhost/").parse()?;
             // Most of the screen, since the tracks take whatever room there is.
             let (width, height) = match app.primary_monitor()? {
