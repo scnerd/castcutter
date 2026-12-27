@@ -7,8 +7,8 @@
 for anyone's own computer.
 
 Builds the app for a key made here and for updates from this machine, installs it, and takes away one
-of its files. An update signed with another key must be refused. One signed with the right key must
-bring the file back.
+of its files. An update signed with another key must be refused, and so must one that was signed as
+another version than it is offered as. One signed with the right key must bring the file back.
 
 Takes the build's FEATURES, EXTRA_CONFIG and TARGET_ARGS from the environment, as `task bundle` does.
 """
@@ -32,6 +32,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import release  # noqa: E402
 
 PASSWORD = "only for this test"
+# The version that the app is told there is. It is really the same one again.
+OFFERED = "99.0.0"
 NOTICE = Path("licenses") / "whisper.cpp-and-ggml-LICENSE.txt"
 SYSTEM = platform.system()
 
@@ -45,6 +47,14 @@ def make_key(path: Path) -> str:
     """Makes a key and gives its public half."""
     run("cargo", "tauri", "signer", "generate", "--ci", "-w", path, "-p", PASSWORD, stdout=subprocess.DEVNULL)
     return release.read(Path(f"{path}.pub")).strip()
+
+
+def sign(package: Path, key: Path) -> None:
+    """Signs a package as the version that is offered."""
+    run(
+        *("cargo", "tauri", "signer", "sign", "-f", key, "-p", PASSWORD, "--app-version", OFFERED, package),
+        stdout=subprocess.DEVNULL,
+    )
 
 
 def build(config: dict, key: Path) -> Path:
@@ -130,7 +140,12 @@ def main() -> None:
     key, other = work / "right.key", work / "other.key"
     public = make_key(key)
     make_key(other)
-    updater = {"pubkey": public, "endpoints": [f"{address}/latest.json"], "dangerousInsecureTransportProtocol": True}
+    updater = {
+        "pubkey": public,
+        "endpoints": [f"{address}/latest.json"],
+        "requireSignedVersion": True,
+        "dangerousInsecureTransportProtocol": True,
+    }
     built = build({"bundle": {"createUpdaterArtifacts": True}, "plugins": {"updater": updater}}, key)
     program, notice = install(built, work)
 
@@ -141,17 +156,16 @@ def main() -> None:
     }[SYSTEM]
     package = only(built, "*" + release.UPDATER_ARTIFACTS[keys[0]])
     offered = feed / package.name
-    signature = Path(f"{offered}.sig")
 
     def offer() -> None:
-        release.write(feed / "latest.json", json.dumps(release.updater_manifest(feed, "99.0.0", address, "A test", keys)))
+        release.write(feed / "latest.json", json.dumps(release.updater_manifest(feed, OFFERED, address, "A test", keys)))
 
     if not notice.is_file():
         raise SystemExit(f"{notice} was not installed")
     run(*(["sudo"] if SYSTEM == "Linux" else []), sys.executable, "-c", "import os, sys; os.remove(sys.argv[1])", notice)
 
     shutil.copy(package, offered)
-    run("cargo", "tauri", "signer", "sign", "-f", other, "-p", PASSWORD, offered, stdout=subprocess.DEVNULL)
+    sign(offered, other)
     offer()
     said = update(program)
     if not re.search(r"UPDATE_FAILED .*signature", said) or "UPDATE_DOWNLOADED" in said:
@@ -159,9 +173,16 @@ def main() -> None:
     if notice.exists():
         raise SystemExit("an update signed with another key was installed")
 
-    shutil.copy(f"{package}.sig", signature)
+    # As it was signed by the build: for its own version, which is not the one that is announced.
+    shutil.copy(f"{package}.sig", f"{offered}.sig")
     offer()
-    if "UPDATE_DOWNLOADED 99.0.0" not in update(program):
+    said = update(program)
+    if "UPDATE_FAILED The update was signed for version" not in said or notice.exists():
+        raise SystemExit("an update announced as a newer one than it is was not refused for that")
+
+    sign(offered, key)
+    offer()
+    if f"UPDATE_DOWNLOADED {OFFERED}" not in update(program):
         raise SystemExit("the update was not downloaded")
     # The Windows setup program goes on after the app is gone.
     for _ in range(120):
@@ -170,7 +191,7 @@ def main() -> None:
         time.sleep(1)
     else:
         raise SystemExit("the update was not installed")
-    print("UPDATE_TRIED: the wrong key was refused, and the right one installed")
+    print("UPDATE_TRIED: the wrong key and the wrong version were refused, and the right one installed")
 
 
 if __name__ == "__main__":

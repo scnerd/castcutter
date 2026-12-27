@@ -173,7 +173,7 @@ jobs:
         run: |
           jq -n --arg pubkey "$TAURI_UPDATER_PUBKEY" \
             --arg endpoint "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/latest.json" \
-            '{bundle: {createUpdaterArtifacts: true}, plugins: {updater: {pubkey: $pubkey, endpoints: [$endpoint]}}}' \
+            '{bundle: {createUpdaterArtifacts: true}, plugins: {updater: {pubkey: $pubkey, endpoints: [$endpoint], requireSignedVersion: true}}}' \
             > crates/editor-app/tauri.updater.conf.json
 
       - name: Build installers
