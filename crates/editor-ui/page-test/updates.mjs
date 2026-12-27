@@ -45,7 +45,8 @@ await app.run(async () => {
   await until(async () => (await now.textContent()).startsWith("Version 0.2.0 "), "the release");
   ok("betas come only while they are wanted");
   await page.keyboard.press("Escape");
-  assert.equal(await settings.count(), 0);
+  // The window is taken off the page just after the key.
+  await until(async () => (await settings.count()) === 0, "Settings to close");
 
   await page.getByRole("button", { name: "Restart to update" }).click();
   await says("Installing the update");
