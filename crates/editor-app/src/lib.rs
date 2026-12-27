@@ -19,9 +19,11 @@ pub fn home(folder: PathBuf) -> PathBuf {
     }
 }
 
-/// The speech model that the app keeps in `folder`.
-pub fn model(folder: &Path) -> Model {
-    Model::kept_in(&folder.join("models"), ModelFile::speech())
+/// The speech model that the app keeps in `folder`. The full installer puts one in `resources`.
+pub fn model(folder: &Path, resources: Option<PathBuf>) -> Model {
+    let file = ModelFile::speech();
+    let shipped = resources.map(|resources| resources.join("models").join(&file.name));
+    Model::kept_in(&folder.join("models"), file, shipped)
 }
 
 /// A file dialog the page asks for.

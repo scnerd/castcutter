@@ -148,7 +148,8 @@ Rules carry an id so tests can name them. Never reuse an id.
 
 - **S1** The speech model is downloaded once, when the app first starts, and checked before it is
   used. What was lost on the way is asked for again, and a download that was stopped goes on where it
-  was. An episode that needs it waits, and says so. Everything else works meanwhile.
+  was. An episode that needs it waits, and says so. Everything else works meanwhile. It comes from
+  this project's own releases on GitHub.
 
 - **S2** What the app kept under its earlier name is copied the first time that it starts, and the
   earlier folder is left as it is. If that fails, the app works in the earlier folder until it can.
@@ -167,6 +168,10 @@ Rules carry an id so tests can name them. Never reuse an id.
 
 - **S6** What holds for the app is in one Settings window, opened by the same button on the start page
   and in the editor. What belongs to a show is in Show style, beside its timeline (D7).
+
+- **S7** The full installer has the speech model in it, for a computer that cannot download it. The
+  first start checks that model and keeps it with the app's other things, so that updates, which come
+  without it, leave it there. If it is damaged, it is downloaded after all.
 
 ### Finding ums
 

@@ -489,12 +489,14 @@ impl Studio {
         Ok(state)
     }
 
-    /// How far the download of the speech model is. Null once it is here, or if there is none.
+    /// How far the speech model is: `done` is null while the one that came with the app is put in its
+    /// place. Null once it is here, or if there is none.
     fn model(&self) -> Value {
         let (done, error) = match self.0.model.state() {
-            ModelState::Coming(done) => (done, None),
-            ModelState::Failed(why) => (0.0, Some(why)),
-            ModelState::Missing if self.0.model.size().is_some() => (0.0, None),
+            ModelState::Settling => (None, None),
+            ModelState::Coming(done) => (Some(done), None),
+            ModelState::Failed(why) => (Some(0.0), Some(why)),
+            ModelState::Missing if self.0.model.size().is_some() => (Some(0.0), None),
             ModelState::Missing | ModelState::Ready(_) => return Value::Null,
         };
         json!({ "done": done, "size": self.0.model.size(), "error": error })
@@ -706,13 +708,17 @@ impl Studio {
     }
 
     /// The same for the speech model, which has to be here before anything else can start.
-    fn tell_model(&self, number: u64, done: f32) -> bool {
+    fn tell_model(&self, number: u64, done: Option<f32>) -> bool {
         let mut job = lock(&self.0.job);
         if job.number != number {
             return false;
         }
-        job.steps = vec![("Downloading the speech model".into(), 1.0)];
-        job.done = done;
+        let step = match done {
+            Some(_) => "Downloading the speech model",
+            None => "Getting the speech model ready",
+        };
+        job.steps = vec![(step.into(), 1.0)];
+        job.done = done.unwrap_or(0.0);
         true
     }
 

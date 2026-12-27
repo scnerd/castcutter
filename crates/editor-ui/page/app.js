@@ -86,7 +86,7 @@ export async function open(paths) {
   if (await change("open", paths)) show();
 }
 
-// How far the download of the speech model is, until it is here.
+// How far the speech model is, until it is here.
 function download() {
   const text = el("p", { id: "model-says" });
   const bar = el("progress", { max: 1, "aria-labelledby": "model-says" });
@@ -95,10 +95,15 @@ function download() {
   const draw = (model) => {
     if (!model) return box.remove();
     const size = `${Math.round(model.size / 1e6)} MB`;
+    // One that came with the app has no download.
+    const settling = model.done === null;
     text.textContent =
-      model.error || `Downloading the speech model, once: ${Math.floor(model.done * 100)}% of ${size}`;
-    bar.value = model.done;
-    bar.hidden = Boolean(model.error);
+      model.error ||
+      (settling
+        ? "Getting the speech model ready"
+        : `Downloading the speech model, once: ${Math.floor(model.done * 100)}% of ${size}`);
+    if (!settling) bar.value = model.done;
+    bar.hidden = settling || Boolean(model.error);
     again.hidden = !model.error;
   };
   const look = async () => {

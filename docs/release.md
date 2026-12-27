@@ -25,7 +25,7 @@ A release is a `vX.Y.Z` tag on `main`. It has installers for Windows, macOS and 
 
 3. **Check the draft.** The Release workflow checks the tag, builds the installers, tries each of them
    and makes a draft release. It has a `-setup.exe`, a `.dmg`, an `.app.tar.gz`, a `.deb`, their
-   `.sig` files and `latest.json`. Install one.
+   `.sig` files and `latest.json`, and three full installers that end in `-full`. Install one.
 
 4. **Publish** the draft. Installed apps find it the next time that they look.
 
@@ -52,6 +52,20 @@ There are none while the version in `main` is not published yet.
   by hand it needs `--allow-downgrades`.
 - GitHub turns the nightly run off after 60 days without a change in the repository. Turn it on again
   under Actions, Beta.
+
+## The speech model
+
+The app downloads the speech model from the release `speech-models-1` of this repository, which the
+Speech models workflow made. That one is a pre-release, so it is never GitHub's latest release, and it
+has no `v`, so nothing takes it for a version. **Never delete it or change its files**: every app that is
+out there asks for them by name.
+
+For another model, raise `TAG` and change the file and its hash in `speech-models.yml`, run the workflow
+from `main`, and only then change `ModelFile::speech()`.
+
+The full installers have the model in them, for computers that cannot download it. Only releases have
+them, not betas. Updates always bring the small one, and the app keeps the model (S7). To try them
+without a release: Actions, Installers, Run workflow, with `full`.
 
 ## One-time setup: the signing key
 

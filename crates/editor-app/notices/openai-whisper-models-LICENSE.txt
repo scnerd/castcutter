@@ -1,4 +1,4 @@
-The speech model that Castcutter downloads (ggml-large-v3-turbo-q5_0.bin)
+The speech model that Castcutter uses (ggml-large-v3-turbo-q5_0.bin)
 is OpenAI's Whisper model weights, converted to the ggml format and
 quantised by the whisper.cpp project
 (https://huggingface.co/ggerganov/whisper.cpp, MIT). OpenAI releases
