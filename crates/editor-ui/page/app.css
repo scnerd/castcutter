@@ -239,6 +239,9 @@ input[type="checkbox"] {
   gap: 8px 16px;
   align-items: center;
 }
+.updates[hidden] {
+  display: none;
+}
 .fields .wide {
   grid-column: 1/-1;
 }
@@ -272,9 +275,6 @@ details > summary {
   gap: 4px 16px;
   align-items: center;
   margin-top: 24px;
-}
-#version .tick {
-  margin-left: 12px;
 }
 progress {
   width: 100%;
@@ -374,8 +374,15 @@ dialog::backdrop {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  #head .tab {
+  #head .tab,
+  #head .b {
     padding-inline: 8px;
+  }
+  #head .row {
+    gap: 6px;
+  }
+  #sound {
+    width: 112px;
   }
   .tab i {
     display: none;
@@ -854,28 +861,55 @@ dialog::backdrop {
     grid-template-columns: repeat(5, auto) 1fr repeat(2, minmax(max-content, 0.6fr));
   }
 }
-#likes {
-  padding: 8px 14px;
+#preferences {
+  gap: 20px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
 }
-#likes div {
+#preferences section {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+#preferences h3 {
+  margin: 0;
+  font-size: 15px;
+}
+#preferences .choice {
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px 24px;
-  padding: 8px 0 4px;
-  align-items: end;
-}
-#likes label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  color: var(--soft);
-}
-#likes label.tick {
-  flex-direction: row;
+  justify-content: space-between;
+  gap: 16px;
   align-items: center;
-  gap: 9px;
-  min-height: 38px;
-  color: var(--ink);
+}
+#preferences .fields {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+#preferences .ticked .wide {
+  grid-column: 1/-1;
+}
+#preferences .tick {
+  min-height: 32px;
+}
+#preferences #tips {
+  justify-self: start;
+}
+#preferences > header,
+.sheet > header {
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+#preferences > header {
+  position: sticky;
+  top: -20px;
+  margin: -20px -20px 0;
+  padding: 12px 20px;
+  background: var(--panel);
+  z-index: 1;
+}
+.gear {
+  display: inline-grid;
+  place-items: center;
 }
 .done,
 #done {
@@ -1054,8 +1088,7 @@ label.tick {
   font-size: 13px;
   font-weight: 500;
 }
-.finder,
-.finder form {
+.finder {
   display: grid;
   gap: 6px;
 }

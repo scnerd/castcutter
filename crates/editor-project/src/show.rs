@@ -142,6 +142,8 @@ pub struct Preferences {
     pub theme: String,
     /// Look for a newer version of the app, and download it.
     pub updates: bool,
+    /// Take betas too, not only releases.
+    pub beta: bool,
     /// The tips that were shown.
     pub tips: Vec<String>,
 }
@@ -161,6 +163,7 @@ impl Default for Preferences {
             follow: true,
             theme: "system".into(),
             updates: true,
+            beta: false,
             tips: Vec::new(),
         }
     }

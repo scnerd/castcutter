@@ -948,27 +948,8 @@ export function finder() {
   finds = { before: pointOut("before", "Set show start"), after: pointOut("after", "Set show end") };
 
   // The language model is only a second way to find what the list above has.
-  const field = (name, text, type = "text", more = {}) => [
-    el("label", { for: `helper-${name}` }, text),
-    el("input", {
-      id: `helper-${name}`,
-      type,
-      value: state.preferences.helper[name],
-      autocomplete: "off",
-      spellcheck: false,
-      onchange: (e) => set(name, e.target.value.trim()),
-      ...more,
-    }),
-  ];
-  const set = async (name, value) => {
-    const helper = { ...state.preferences.helper, [name]: value };
-    const kept = await attempt(() => ask("preferences", { ...state.preferences, helper }));
-    if (kept) state.preferences = kept;
-  };
-  const look = async (e) => {
-    e.preventDefault();
+  const look = async () => {
     quiet();
-    for (const name of ["url", "model", "key"]) await set(name, e.target.querySelector(`#helper-${name}`).value.trim());
     if (!(await change("ask_helper"))) return;
     forget(); // so that the first one that is not answered comes up
     show("parts");
@@ -977,20 +958,8 @@ export function finder() {
     "div",
     { class: "finder" },
     el("div", { class: "row" }, finds.before, finds.after),
-    el(
-      "details",
-      { class: "helper" },
-      el("summary", {}, "Language model"),
-      el("p", { class: "soft" }, "Suggests more parts to cut. Sends the transcript, not the audio."),
-      el(
-        "form",
-        { onsubmit: look },
-        ...field("url", "Server", "text", { title: "Any OpenAI-compatible server. The default is Ollama on this computer." }),
-        ...field("model", "Model"),
-        ...field("key", "API key", "password", { placeholder: "Optional" }),
-        el("button", { type: "submit", class: "b small" }, "Get suggestions"),
-      ),
-    ),
+    button("Ask a language model", look, { class: "b small" }),
+    el("p", { class: "soft" }, "Sends the transcript, not the audio, to the server in Settings."),
   );
 }
 

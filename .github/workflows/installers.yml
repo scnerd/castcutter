@@ -1,7 +1,7 @@
 name: Installers
 
 # Installers for every system, as artifacts to try. This makes no release: release.yml does, from the
-# same installers, built with `updates` on. Those look for newer versions, and are signed with the
+# same installers, built with `updates` on, and so does beta.yml. Those look for newer versions, and are signed with the
 # project's key (docs/release.md).
 on:
   workflow_call:
@@ -9,6 +9,10 @@ on:
       updates:
         type: boolean
         default: false
+      beta:
+        description: The version of a beta, to build as that instead of as what is checked in
+        type: string
+        default: ""
     secrets:
       TAURI_SIGNING_PRIVATE_KEY:
         required: false
@@ -77,6 +81,13 @@ jobs:
 
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
+
+      - name: The version of the beta
+        if: inputs.beta
+        shell: bash
+        env:
+          BETA: ${{ inputs.beta }}
+        run: uv run scripts/release.py set-version "$BETA"
 
       - name: Ensure toolchain
         run: rustup show active-toolchain
@@ -173,7 +184,8 @@ jobs:
         run: |
           jq -n --arg pubkey "$TAURI_UPDATER_PUBKEY" \
             --arg endpoint "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/latest.json" \
-            '{bundle: {createUpdaterArtifacts: true}, plugins: {updater: {pubkey: $pubkey, endpoints: [$endpoint], requireSignedVersion: true}}}' \
+            --arg beta "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/updates/beta.json" \
+            '{bundle: {createUpdaterArtifacts: true}, plugins: {updater: {pubkey: $pubkey, endpoints: [$endpoint], betaEndpoints: [$beta], requireSignedVersion: true}}}' \
             > crates/editor-app/tauri.updater.conf.json
 
       - name: Build installers

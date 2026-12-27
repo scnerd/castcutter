@@ -45,10 +45,13 @@ await run(async () => {
   assert.ok(before.includes("twice") && before.includes("slow"));
   ok("each is shown once");
 
-  if (!(await page.locator("#tune").isVisible())) await page.click("#settings");
-  if (!(await page.locator("#tips").isVisible())) await page.locator("#likes summary").click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByLabel("Colours").selectOption("dark");
+  await until(() => page.evaluate(() => document.documentElement.dataset.theme === "dark"), "the colours to change");
+  await shot("settings-in-editor");
   await page.click("#tips");
   await until(async () => (await seen()).length === 0, "all to be forgotten");
+  await page.keyboard.press("Escape");
   await ask("listen", [{ from: 0, to: 30, heard: false }]);
   await start();
   await page.keyboard.press("Space");

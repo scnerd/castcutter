@@ -1,6 +1,7 @@
 //! What the app does besides its window, which is in `main.rs` behind the `desktop` feature.
 
 use editor_project::{Model, ModelFile, bring_over};
+use semver::Version;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -50,6 +51,22 @@ impl Pick {
     }
 }
 
+/// Whether this is the version of a beta, such as `0.2.1-beta.202701020304`.
+pub fn is_beta(version: &str) -> bool {
+    Version::parse(version).is_ok_and(|version| !version.pre.is_empty())
+}
+
+/// The newer of the newest release and the newest beta, by the version that `of` gives. A beta comes
+/// before the release that it became.
+pub fn newer<T>(release: Option<T>, beta: Option<T>, of: impl Fn(&T) -> &str) -> Option<T> {
+    let version = |one: &Option<T>| one.as_ref().and_then(|one| Version::parse(of(one)).ok());
+    if version(&beta) > version(&release) {
+        beta
+    } else {
+        release.or(beta)
+    }
+}
+
 /// The nearest folder of `path` that is there, for a dialog to start in.
 pub fn start_in(path: &Path) -> Option<&Path> {
     path.ancestors().skip(1).find(|folder| folder.is_dir())
@@ -58,6 +75,19 @@ pub fn start_in(path: &Path) -> Option<&Path> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn s5_the_newer_of_a_release_and_a_beta_is_taken() {
+        let beta = "0.1.1-beta.202701020304";
+        let pick = |release, beta| newer(release, beta, |version: &&str| *version);
+        assert_eq!(pick(Some("0.1.0"), Some(beta)), Some(beta));
+        assert_eq!(pick(Some("0.1.1"), Some(beta)), Some("0.1.1"));
+        assert_eq!(pick(None, Some(beta)), Some(beta));
+        assert_eq!(pick(Some("0.1.1"), None), Some("0.1.1"));
+        assert_eq!(pick(Some("0.1.1"), Some("no version")), Some("0.1.1"));
+        assert_eq!(pick(None, None), None);
+        assert!(is_beta(beta) && !is_beta("0.1.1") && !is_beta("no version"));
+    }
 
     #[test]
     fn s2_what_was_kept_under_the_earlier_name_is_there_or_the_earlier_place_is_used() {

@@ -190,20 +190,30 @@ const helped = await open("Bread 14", 40, {
   Ann: [...speak(2, "Flour goes in first."), ...speak(12, "Oh no I sneezed in it."), ...speak(25, "Then the water.")],
 });
 await helped.run(async () => {
-  const { page, ok, shot, project, until } = helped;
+  const { page, ok, shot, ask, project, until } = helped;
   await page.click("#tab-parts");
   await page.getByText("No longer parts").waitFor();
   await shot("no-parts");
-  await page.getByText("Language model", { exact: true }).click();
-  await page.fill("#helper-url", "http://127.0.0.1:1/v1");
-  await page.getByRole("button", { name: "Get suggestions", exact: true }).click();
+  // Slow answers, so that one field is still being kept when the next one changes.
+  await page.route("**/api/preferences?*", async (route) => {
+    await new Promise((done) => setTimeout(done, 150));
+    await route.continue();
+  });
+  const set = async (what) => {
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    for (const [name, value] of Object.entries(what)) await page.fill(`#helper-${name}`, value);
+    await page.locator("#preferences").getByRole("button", { name: "Close" }).click();
+    await until(async () => Object.entries(what).every(([name, value]) => helper[name] === value) || ({ helper } = (await ask("state")).preferences, false), "it to be kept");
+  };
+  let helper = {};
+  const suggest = page.getByRole("button", { name: "Ask a language model" });
+  if (!(await suggest.isVisible())) await page.click("#settings");
+  await set({ url: "http://127.0.0.1:1/v1" });
+  await suggest.click();
   await page.locator("#say", { hasText: "cannot be reached" }).waitFor();
   ok("a model that is not there is explained");
-  await page.getByText("Language model", { exact: true }).click();
-  await page.fill("#helper-url", `http://127.0.0.1:${model.address().port}/v1/`);
-  await page.fill("#helper-model", "mine");
-  await page.fill("#helper-key", "secret");
-  await page.getByRole("button", { name: "Get suggestions", exact: true }).click();
+  await set({ url: `http://127.0.0.1:${model.address().port}/v1/`, model: "mine", key: "secret" });
+  await suggest.click();
   await page.getByText("Ann sneezes into the flour").waitFor();
   await shot("helper");
   assert.deepEqual(asked.map((a) => [a.body.model, a.path, a.key]), [["mine", "/v1/chat/completions", "Bearer secret"]]);
