@@ -162,9 +162,8 @@ mod tests {
 
     /// Asks for `url` with no proxy, which would answer in the server's place.
     fn ask(url: &str) -> NetError {
-        let agent = ureq::Agent::config_builder()
+        let agent = crate::web::agent(Duration::from_millis(500))
             .proxy(None)
-            .timeout_global(Some(Duration::from_millis(500)))
             .build()
             .new_agent();
         let answer = agent.get(url).call();

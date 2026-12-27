@@ -2,7 +2,7 @@
 //! list of phrases would find (L6). It is asked only when the person says so, and gets words, never
 //! sound.
 
-use crate::{Audio, NetError, ProjectError, Result};
+use crate::{Audio, NetError, ProjectError, Result, web};
 use editor_core::Span;
 use editor_find::{FoundPart, PartKind, Speaker, Word, is_um};
 use serde::{Deserialize, Serialize};
@@ -294,10 +294,11 @@ impl Helper {
         audio: &Transcript,
         mut progress: impl FnMut(usize, usize) -> bool,
     ) -> Result<Vec<FoundPart>> {
-        let config = ureq::Agent::config_builder()
-            .timeout_global(Some(PATIENCE))
-            .http_status_as_error(false)
-            .build();
+        let mut config = web::agent(PATIENCE).http_status_as_error(false);
+        if web::is_here(&self.url) {
+            config = config.proxy(None);
+        }
+        let config = config.build();
         let agent = config.new_agent();
         let lines = &audio.0;
         let windows = windows(lines);

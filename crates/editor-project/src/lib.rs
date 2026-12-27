@@ -20,6 +20,7 @@ mod progress;
 mod project;
 mod show;
 mod spectrum;
+mod web;
 
 pub use episode::{Episode, Input, LooseFile, Reel, TrackKind, episode, guess_kind, sources};
 pub use explain::{Left, cut_mark, explain_cut, explain_left, explain_silence, left_mark};

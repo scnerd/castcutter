@@ -1,7 +1,7 @@
 //! The speech model, which is too large to ship with every update: the app downloads it once, or
 //! takes it from the full installer, and keeps it.
 
-use crate::{NetError, ProjectError, Result};
+use crate::{NetError, ProjectError, Result, web};
 use sha2::{Digest, Sha256};
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
@@ -212,10 +212,7 @@ fn download(file: &ModelFile, folder: &Path, mut tell: impl FnMut(f32)) -> Resul
         out.set_len(0).map_err(about())?;
         here = 0;
     }
-    let agent = ureq::Agent::config_builder()
-        .timeout_global(Some(PATIENCE))
-        .build()
-        .new_agent();
+    let agent = web::agent(PATIENCE).build().new_agent();
     while here < file.size {
         tell(here as f32 / file.size as f32);
         let bytes = piece(&agent, file, here)?;

@@ -13,8 +13,12 @@ vulkan = ["editor-words/vulkan"]
 metal = ["editor-words/metal"]
 
 [dependencies]
-ureq = { version = "3", default-features = false, features = ["rustls"] }
 claxon.workspace = true
+ureq = { version = "3", default-features = false, features = [
+  "platform-verifier",
+  "rustls",
+  "win-system-proxy",
+] }
 hound.workspace = true
 editor-audio.workspace = true
 editor-core.workspace = true
