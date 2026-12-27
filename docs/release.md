@@ -54,6 +54,9 @@ apps again, and whoever gets hold of it can.
    gh variable set TAURI_UPDATER_PUBKEY -R scnerd/castcutter < ~/.tauri/castcutter.key.pub
    ```
 
+3. Start the Release workflow by hand (Actions, Release, Run workflow). It signs a small file and
+   checks it as an installed app would, and makes no release.
+
 The installers themselves are not signed for Windows or macOS, so both warn before the first start.
 
 ## Updates

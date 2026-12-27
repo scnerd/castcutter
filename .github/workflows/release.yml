@@ -2,10 +2,11 @@ name: Release
 
 # A `v*` tag makes a draft release (docs/release.md): the tag has to name the version, the changelog
 # has to have its entry, and the commit has to be on main. The installers come from installers.yml.
-# Nobody gets it before the draft is published by hand.
+# Nobody gets it before the draft is published by hand. Started by hand, it only tries the signing key.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,6 +14,7 @@ permissions:
 jobs:
   verify:
     name: verify
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -38,8 +40,15 @@ jobs:
             exit 1
           fi
 
-      # An app without updates would have to be replaced by hand for good.
-      - name: The key for updates is there
+  # An app that got no updates, or refused them, would have to be replaced by hand for good.
+  key:
+    name: signing key
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: The key is there
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
@@ -49,8 +58,30 @@ jobs:
             exit 1
           fi
 
+      - name: Install cargo-binstall
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-binstall
+
+      - name: Install tauri-cli and minisign
+        run: |
+          cargo binstall tauri-cli --version "^2" --no-confirm --locked
+          sudo apt-get update
+          sudo apt-get install -y minisign
+
+      - name: What it signs is what the app accepts
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+        run: |
+          mkdir "$RUNNER_TEMP/try"
+          echo "only to try the key" > "$RUNNER_TEMP/try/file"
+          cargo tauri signer sign "$RUNNER_TEMP/try/file" > /dev/null
+          scripts/check_signatures.sh "$RUNNER_TEMP/try"
+
   installers:
-    needs: verify
+    needs: [verify, key]
     uses: ./.github/workflows/installers.yml
     with:
       updates: true
@@ -77,6 +108,14 @@ jobs:
           pattern: castcutter-*
           path: installers
           merge-multiple: true
+
+      - name: The signatures belong to the app's key
+        env:
+          TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y minisign
+          scripts/check_signatures.sh installers
 
       # Installed apps read it from releases/latest/download/latest.json, so they see a release only
       # once it is published.
