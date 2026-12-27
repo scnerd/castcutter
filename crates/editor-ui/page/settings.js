@@ -8,8 +8,16 @@ import { hint } from "/tune.js";
 
 const likes = () => state.preferences;
 
-// Keeps one choice, and shows what it does to the page behind.
-export async function keep(name, value) {
+// Keeps one choice, and shows what it does to the page behind. All of them are sent at once, so one
+// waits for the other: two quick ones would undo each other. `value` may be made from the last ones.
+let saving = Promise.resolve();
+export function keep(name, value) {
+  saving = saving.then(() => store(name, value));
+  return saving;
+}
+
+async function store(name, value) {
+  if (typeof value === "function") value = value(likes()[name]);
   const kept = await attempt(() => ask("preferences", { ...likes(), [name]: value }));
   if (!kept) return false;
   state.preferences = kept;
@@ -65,7 +73,10 @@ const helper = (name, text, more = {}) => [
     value: likes().helper[name],
     autocomplete: "off",
     spellcheck: false,
-    onchange: (e) => keep("helper", { ...likes().helper, [name]: e.target.value.trim() }),
+    onchange: (e) => {
+      const typed = e.target.value.trim();
+      keep("helper", (now) => ({ ...now, [name]: typed }));
+    },
     ...more,
   }),
 ];

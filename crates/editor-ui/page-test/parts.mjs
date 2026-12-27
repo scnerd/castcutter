@@ -194,6 +194,11 @@ await helped.run(async () => {
   await page.click("#tab-parts");
   await page.getByText("No longer parts").waitFor();
   await shot("no-parts");
+  // Slow answers, so that one field is still being kept when the next one changes.
+  await page.route("**/api/preferences?*", async (route) => {
+    await new Promise((done) => setTimeout(done, 150));
+    await route.continue();
+  });
   const set = async (what) => {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     for (const [name, value] of Object.entries(what)) await page.fill(`#helper-${name}`, value);
