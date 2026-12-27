@@ -94,9 +94,10 @@ fn give(app: &AppHandle, paths: &[PathBuf]) {
 }
 
 /// Has the speech model write down a recording, to see that both work on this machine. The model
-/// is kept in `folder`, and downloaded if it is not there.
-fn try_listening(folder: &Path, recording: &str) -> Result<String, String> {
-    let path = model(folder).wait(|_| true).map_err(|e| e.to_string())?;
+/// is kept in `folder`, and fetched if it is not there.
+fn try_listening(app: &AppHandle, folder: &Path, recording: &str) -> Result<String, String> {
+    let model = model(folder, app.path().resource_dir().ok());
+    let path = model.wait(|_| true).map_err(|e| e.to_string())?;
     let mut listener =
         Listener::load(&path.ok_or("there is no model")?).map_err(|e| e.to_string())?;
     let mut source = Source::open(recording.as_ref()).map_err(|e| e.to_string())?;
@@ -165,7 +166,7 @@ fn main() {
         })
         .setup(move |app| {
             if let Some((recording, folder)) = smoke_words {
-                match try_listening(&folder, &recording) {
+                match try_listening(app.handle(), &folder, &recording) {
                     Ok(words) => println!("WORDS_OK {words}"),
                     Err(error) => println!("WORDS_FAILED {error}"),
                 }
@@ -180,7 +181,7 @@ fn main() {
                 Some(folder) => folder.into(),
                 None => home(app.path().app_local_data_dir()?),
             };
-            let speech = model(&folder);
+            let speech = model(&folder, app.path().resource_dir().ok());
             app.manage(Studio::open(&folder, speech.clone())?);
             // So that it is here by the time that someone wants to listen to an episode.
             if !smoke {

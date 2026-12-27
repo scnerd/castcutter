@@ -73,13 +73,13 @@ fn s1_a_model_is_downloaded_once_even_if_the_connection_is_lost() {
     let (url, asked) = serve(body(), 1);
     let dir = tempfile::tempdir().unwrap();
     let folder = dir.path().join("models");
-    let model = Model::kept_in(&folder, right(url.clone()));
+    let model = Model::kept_in(&folder, right(url.clone()), None);
     assert_eq!(model.state(), ModelState::Missing);
     let path = model.wait(|_| true).unwrap().unwrap();
     assert!(std::fs::read(&path).unwrap() == body());
     assert_eq!(asked.load(Ordering::SeqCst), 3);
 
-    let again = Model::kept_in(&folder, right(url));
+    let again = Model::kept_in(&folder, right(url), None);
     assert_eq!(again.wait(|_| true).unwrap(), Some(path));
     assert_eq!(asked.load(Ordering::SeqCst), 3);
 }
@@ -90,7 +90,7 @@ fn s1_a_download_goes_on_where_it_stopped() {
     let dir = tempfile::tempdir().unwrap();
     let half = &body()[..10 << 20];
     std::fs::write(dir.path().join("model.bin.part"), half).unwrap();
-    let model = Model::kept_in(dir.path(), right(url));
+    let model = Model::kept_in(dir.path(), right(url), None);
     let path = model.wait(|_| true).unwrap().unwrap();
     assert!(std::fs::read(path).unwrap() == body());
     assert_eq!(asked.load(Ordering::SeqCst), 1);
@@ -100,17 +100,49 @@ fn s1_a_download_goes_on_where_it_stopped() {
 fn a_damaged_model_is_never_kept() {
     let (url, _) = serve(body(), 0);
     let dir = tempfile::tempdir().unwrap();
-    let model = Model::kept_in(dir.path(), file(url, body().len() as u64));
+    let model = Model::kept_in(dir.path(), file(url, body().len() as u64), None);
     let error = model.wait(|_| true).unwrap_err().to_string();
     assert!(error.contains("damaged"), "{error}");
     assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
 }
 
 #[test]
+fn s7_a_model_that_came_with_the_app_is_kept_without_a_download() {
+    let (url, asked) = serve(body(), 0);
+    let dir = tempfile::tempdir().unwrap();
+    let (folder, shipped) = (dir.path().join("models"), dir.path().join("shipped.bin"));
+    std::fs::write(&shipped, body()).unwrap();
+    let model = Model::kept_in(&folder, right(url.clone()), Some(shipped.clone()));
+    let path = model.wait(|done| done.is_none()).unwrap().unwrap();
+    assert!(std::fs::read(&path).unwrap() == body());
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1);
+    // The app's own folder is only the person's on Windows.
+    assert_eq!(shipped.exists(), !cfg!(windows));
+
+    // An update comes without it.
+    let _ = std::fs::remove_file(&shipped);
+    let later = Model::kept_in(&folder, right(url), Some(shipped));
+    assert_eq!(later.state(), ModelState::Ready(path));
+    assert_eq!(asked.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn s7_a_model_that_came_damaged_is_downloaded() {
+    let (url, asked) = serve(body(), 0);
+    let dir = tempfile::tempdir().unwrap();
+    let (folder, shipped) = (dir.path().join("models"), dir.path().join("shipped.bin"));
+    std::fs::write(&shipped, vec![7; body().len()]).unwrap();
+    let model = Model::kept_in(&folder, right(url), Some(shipped));
+    let path = model.wait(|_| true).unwrap().unwrap();
+    assert!(std::fs::read(path).unwrap() == body());
+    assert_eq!(asked.load(Ordering::SeqCst), 2);
+}
+
+#[test]
 fn waiting_can_be_stopped_and_the_download_goes_on() {
     let (url, _) = serve(body(), 1);
     let dir = tempfile::tempdir().unwrap();
-    let model = Model::kept_in(dir.path(), right(url));
+    let model = Model::kept_in(dir.path(), right(url), None);
     assert_eq!(model.wait(|_| false).unwrap(), None);
     assert!(matches!(model.state(), ModelState::Coming(_)));
     assert!(model.wait(|_| true).unwrap().is_some());

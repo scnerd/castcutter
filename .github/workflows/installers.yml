@@ -13,6 +13,10 @@ on:
         description: The version of a beta, to build as that instead of as what is checked in
         type: string
         default: ""
+      full:
+        description: Also build the full installers, which have the speech model in them
+        type: boolean
+        default: false
     secrets:
       TAURI_SIGNING_PRIVATE_KEY:
         required: false
@@ -31,6 +35,11 @@ on:
     branches: [main]
     paths: *paths
   workflow_dispatch:
+    inputs:
+      full:
+        description: Also build the full installers, which have the speech model in them
+        type: boolean
+        default: false
 
 concurrency:
   group: installers-${{ github.workflow }}-${{ github.ref }}
@@ -201,7 +210,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: smoke-data/models
-          key: speech-model-large-v3-turbo-q5_0
+          key: speech-models-1
           enableCrossOsArchive: true
 
       - name: Fetch a recording of speech
@@ -275,6 +284,65 @@ jobs:
             cp "$f" dist/
           done
           ls -l dist
+
+      # The same app once more, with the speech model that the app before has just downloaded and
+      # checked. Its names end in `-full`, so that neither the updater's manifest nor the download page
+      # takes it for the small one, and it is not signed for updates, which are always the small one.
+      - name: Build the full installer
+        if: inputs.full
+        shell: bash
+        env:
+          BUNDLES: ${{ matrix.name == 'macos' && 'dmg' || matrix.bundles }}
+        run: |
+          mkdir -p crates/editor-app/models
+          cp smoke-data/models/*.bin crates/editor-app/models/
+          ls -l crates/editor-app/models
+          shopt -s nullglob
+          folders=(target/release/bundle/{nsis,deb} target/universal-apple-darwin/release/bundle/dmg)
+          for folder in "${folders[@]}"; do rm -f "$folder"/*.{exe,dmg,deb,sig}; done
+          task bundle FEATURES=${{ matrix.features }} EXTRA_CONFIG="${{ matrix.extra_config }} ${{ inputs.updates && '--config tauri.updater.conf.json' || '' }} --config tauri.full.conf.json" -- --bundles "$BUNDLES" ${{ matrix.target_args }}
+          for folder in "${folders[@]}"; do
+            for f in "$folder"/*.{exe,dmg,deb}; do mv "$f" "dist/$(basename "${f%.*}")-full.${f##*.}"; done
+          done
+          rm -r crates/editor-app/models
+          ls -l dist
+
+      # With no way out to the network, and nothing kept from before.
+      - name: Try the full installer (Windows)
+        if: inputs.full && matrix.name == 'windows'
+        shell: pwsh
+        timeout-minutes: 15
+        env:
+          HTTPS_PROXY: http://127.0.0.1:9
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'full-install'
+          $setup = Get-ChildItem dist/*-setup-full.exe | Select-Object -First 1
+          Start-Process -Wait $setup.FullName -ArgumentList '/S', "/D=$dir"
+          $out = & "$dir/castcutter.exe" --smoke-words "$env:RUNNER_TEMP/speech.wav" "$env:RUNNER_TEMP/full-data" 2>&1 | Out-String
+          Write-Host $out
+          if ($out -notmatch 'WORDS_OK .*country') { throw 'the model that came with it was not used' }
+          Get-ChildItem "$env:RUNNER_TEMP/full-data" -Recurse -File | Format-Table Length, FullName
+
+      - name: Try the full installer (macOS, Linux)
+        if: inputs.full && matrix.name != 'windows'
+        timeout-minutes: 15
+        env:
+          HTTPS_PROXY: http://127.0.0.1:9
+          WEBKIT_DISABLE_DMABUF_RENDERER: "1"
+        run: |
+          set -euo pipefail
+          if [ "$RUNNER_OS" = macOS ]; then
+            (yes || true) | PAGER="cat" hdiutil attach -nobrowse -readonly \
+              -mountpoint "$RUNNER_TEMP/dmg" dist/*-full.dmg > /dev/null
+            exe=("$RUNNER_TEMP/dmg/Castcutter.app/Contents/MacOS/castcutter")
+          else
+            sudo dpkg -i dist/*-full.deb
+            exe=(xvfb-run -a castcutter)
+          fi
+          "${exe[@]}" --smoke-words "$RUNNER_TEMP/speech.wav" "$RUNNER_TEMP/full-data" 2>&1 | tee full.log | tail -5
+          grep -q 'WORDS_OK .*country' full.log
+          ls -l "$RUNNER_TEMP/full-data/models"
+          if [ "$RUNNER_OS" = macOS ]; then hdiutil detach "$RUNNER_TEMP/dmg"; fi
 
       - name: Upload installers
         uses: actions/upload-artifact@v7

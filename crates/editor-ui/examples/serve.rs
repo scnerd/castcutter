@@ -41,6 +41,7 @@ fn main() {
                 size: size.parse().unwrap(),
                 sha256: sha256.clone(),
             },
+            None,
         ),
         _ => Model::at(given.clone().filter(|path| path.is_file())),
     };
