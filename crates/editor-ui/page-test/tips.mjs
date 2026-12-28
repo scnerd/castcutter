@@ -24,7 +24,7 @@ await run(async () => {
   await shot("tip");
   const head = () => page.evaluate(async () => (await import("/parts.js")).head());
   const at = await head();
-  await page.getByRole("button", { name: "Got it" }).click();
+  await page.getByRole("button", { name: "Dismiss" }).click();
   await page.locator("#tip", { hasText: "Cuts play at 1x" }).waitFor();
   await until(async () => Math.abs((await head()) - at) > 0.3, "it to play on");
   await page.keyboard.press("Space");

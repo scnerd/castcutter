@@ -1,5 +1,5 @@
 // Writing the edit: what it comes to so far, and where it goes. Nothing is written before this.
-import { ask, attempt, button, change, cover, el, say, show, state } from "/app.js";
+import { ask, attempt, button, change, cover, el, leave, say, state } from "/app.js";
 import { clock } from "/draw.js";
 import * as editor from "/editor.js";
 import { go, tuner, update } from "/editor.js";
@@ -157,7 +157,7 @@ export function render() {
       "div",
       { class: "row" },
       reveal(given.path),
-      button("Open another episode", async () => (await change("close")) && show()),
+      button("Open another episode", leave),
     ),
   ];
   const HABITS = {

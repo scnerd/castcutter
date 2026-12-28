@@ -3,6 +3,7 @@
 import { ask, attempt, button, el, state } from "/app.js";
 import { readColours } from "/draw.js";
 import * as editor from "/editor.js";
+import { signed } from "/icons.js";
 import { detail, report } from "/report.js";
 import { again as tips } from "/tips.js";
 import { hint } from "/tune.js";
@@ -131,7 +132,7 @@ function versions() {
 
 function open(back) {
   if (document.querySelector("dialog[open]")) return;
-  const close = button("Close", () => box.close());
+  const close = signed("close", "Close", () => box.close());
   const box = el(
     "dialog",
     { id: "preferences", class: "panel", "aria-label": "Settings", onclose: () => {
@@ -181,11 +182,6 @@ function open(back) {
 // The same button wherever it is.
 export const gear = () => {
   // A click leaves the keys to the page: Enter does not open it again.
-  const node = button("", (e) => open(e.detail ? () => node.blur() : null), { class: "b gear", title: "Settings", "aria-label": "Settings" });
-  // A gear: a ring with eight teeth.
-  node.innerHTML =
-    '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">' +
-    '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/>' +
-    '<path stroke-width="3" d="M12 5V2M12 22v-3M5 12H2M22 12h-3M7.05 7.05 4.93 4.93M19.07 19.07l-2.12-2.12M7.05 16.95l-2.12 2.12M19.07 4.93l-2.12 2.12"/></svg>';
+  const node = signed("gear", "Settings", (e) => open(e.detail ? () => node.blur() : null), { class: "gear" });
   return node;
 };

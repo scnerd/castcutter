@@ -123,6 +123,10 @@ fn page(path: &str) -> Option<(&'static str, &'static [u8])> {
             "text/javascript; charset=utf-8",
             include_bytes!("../page/report.js"),
         ),
+        "/icons.js" => (
+            "text/javascript; charset=utf-8",
+            include_bytes!("../page/icons.js"),
+        ),
         "/tune.js" => (
             "text/javascript; charset=utf-8",
             include_bytes!("../page/tune.js"),

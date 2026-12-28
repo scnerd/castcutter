@@ -32,7 +32,7 @@ await run(async () => {
   assert.ok((await project()).cuts.every((c) => c.who !== "Ann spare"));
   assert.deepEqual((await ask("gaps")).map((g) => g.length), [3, 1, 3]);
   await page.locator("#tip", { hasText: "Hatched parts are silent" }).waitFor();
-  await page.getByRole("button", { name: "Got it" }).click();
+  await page.getByRole("button", { name: "Dismiss" }).click();
   await shot("gaps-cuts");
   await page.click("#settings");
   await page.click("#tab-parts");

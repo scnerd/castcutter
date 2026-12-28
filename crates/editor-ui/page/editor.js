@@ -1,8 +1,9 @@
 // The editor: one view of the episode with tabs for its transcript with the longer parts, its cuts and writing it.
 // They can be gone through in any order, and whatever was answered can be changed on any of them.
-import { ask, attempt, button, change, el, episode, say, show, state } from "/app.js";
+import { ask, attempt, button, change, el, episode, leave, say, show, state } from "/app.js";
 import { tip } from "/tips.js";
 import { clock, drawOver, overAt } from "/draw.js";
+import { sign, signed } from "/icons.js";
 import * as parts from "/parts.js";
 import * as pass from "/pass.js";
 import { tabOf } from "/pass.js";
@@ -62,8 +63,8 @@ export async function sounds(from, to, steps) {
 }
 
 // A button at the bottom of a tab, with the key that does the same.
-export function key(id, text, hint, act, more) {
-  const node = button(text, act, { id, ...more });
+export function key(id, text, hint, act, { icon, ...more } = {}) {
+  const node = icon ? signed(icon, text, act, { id, hint, ...more }) : button(text, act, { id, ...more });
   node.append(el("small", {}, hint));
   return node;
 }
@@ -160,6 +161,7 @@ export const save = (call = "save_copy") =>
 
 export const unsaved = ({ says }) => `The cut copy could not be saved: ${says.replace(/\.$/, "")}. Your answers are safe.`;
 
+const SAVE = "Save the cut copy for Audition";
 let tally = "";
 function saved() {
   const { saved: last, error, current, busy, path } = kept || {};
@@ -174,7 +176,7 @@ function saved() {
   const button = $("save");
   if (button) {
     button.disabled = wanted;
-    button.textContent = wanted ? "Saving..." : "Save";
+    sign(button, "save", wanted ? "Saving..." : SAVE);
   }
   // It stays until a save works out, on every tab.
   const trouble = $("trouble");
@@ -290,11 +292,11 @@ const undo = () =>
 
 function build() {
   // A click leaves the keys to the tab: Enter accepts a cut and does not press this again.
-  const plain = (text, act, more) =>
-    button(text, (e) => {
-      if (e.detail) e.currentTarget.blur();
-      act();
-    }, { ...more, class: `b ${more?.class || ""}` });
+  const light = (act) => (e) => {
+    if (e.detail) e.currentTarget.blur();
+    act();
+  };
+  const plain = (text, act, more) => button(text, light(act), { ...more, class: `b ${more?.class || ""}` });
   const tabs = Object.entries(TABS).map(([name, text]) => {
     const node = plain(text, () => go(name), { id: `tab-${name}`, class: "tab" });
     node.append(" ", el("span", {}));
@@ -325,12 +327,12 @@ function build() {
           ...Object.entries(SOUND).map(([value, text]) => el("option", { value, selected: value === state.preferences.sound }, text)),
         ),
         project().session
-          ? plain("Save", () => save(), { id: "save", title: "Write the cut copy for Audition now (Ctrl+S)" })
+          ? signed("save", SAVE, light(() => save()), { id: "save", hint: "Ctrl+S" })
           : "",
-        plain("Undo", undo, { id: "undo", title: "Z" }),
+        signed("undo", "Undo", light(undo), { id: "undo", hint: "Z" }),
         plain("Show style", () => settings(!tuned), { id: "settings", "aria-controls": "tune" }),
         gear(),
-        plain("Close", async () => (await change("close")) && show()),
+        signed("close", "Close episode", light(() => once(leave))),
       ),
     ),
     el("canvas", {
@@ -423,11 +425,13 @@ export async function start(app, wanted) {
   whole();
 }
 
+// The answer comes once everything that was heard is saved.
 export function stop() {
   if (root) VIEWS[tab].stop();
   size.disconnect();
   inside.disconnect();
   root = null;
+  return parts.saved();
 }
 
 // Another episode starts from the beginning.

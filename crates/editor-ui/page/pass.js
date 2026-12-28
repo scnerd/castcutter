@@ -900,14 +900,15 @@ function build() {
 
 // What stays at the bottom of the window.
 function controls() {
+  const one = mode === "sounds" ? "sound" : "cut";
   return [
     el(
       "div",
       { id: "bar", class: "panel" },
-      key("again", "Play", "Space", () => play()),
-      key("prev", "Back", "Left", () => go(-1)),
-      key("skip", "Next", "Right", () => go(1)),
-      key("mark", "Marker", "M", () => mark(), { "aria-pressed": "false" }),
+      key("again", "Play", "Space", () => play(), { icon: "play" }),
+      key("prev", `Previous ${one}`, "Left", () => go(-1), { icon: "back" }),
+      key("skip", `Next ${one}`, "Right", () => go(1), { icon: "next" }),
+      key("mark", "Marker", "M", () => mark(), { icon: "flag", "aria-pressed": "false" }),
       ...(mode === "sounds" ? [key("others", "Other speakers", "O", company, { title: "Plays the others too, before and after" })] : []),
       el("span", { class: "gap" }),
       key("rej", mode === "sounds" ? "Keep" : "Reject", "R", () => answer("rejected"), { class: "b no" }),

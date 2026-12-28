@@ -101,6 +101,18 @@ button {
   border-color: var(--cut);
   color: var(--cut);
 }
+.sign {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .b small {
   font-size: 13px;
   opacity: 0.7;
@@ -946,10 +958,6 @@ dialog::backdrop {
   padding: 12px 20px;
   background: var(--panel);
   z-index: 1;
-}
-.gear {
-  display: inline-grid;
-  place-items: center;
 }
 .done,
 #done {

@@ -1,5 +1,6 @@
 // What broke, for the person to look up, and to report as a bug.
 import { ask, attempt, button, el } from "/app.js";
+import { signed } from "/icons.js";
 
 // The code and cause of an error, if it has them.
 export const detail = (error) =>
@@ -28,7 +29,7 @@ async function open() {
   const box = el(
     "dialog",
     { id: "report", class: "panel", "aria-label": "Report a bug", onclose: () => box.remove() },
-    el("header", { class: "row" }, el("h2", {}, "Report a bug"), button("Close", () => box.close())),
+    el("header", { class: "row" }, el("h2", {}, "Report a bug"), signed("close", "Close", () => box.close())),
     el("p", {}, "This is filled in on GitHub, where you add what happened. Reports are public."),
     shown,
     now.errors ? el("label", { class: "tick" }, errors, "Include recent errors") : null,

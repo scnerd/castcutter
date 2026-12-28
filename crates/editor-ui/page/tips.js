@@ -1,6 +1,7 @@
 // Says once what the app does by itself, the first time that it does. A tip never stops what plays
 // or takes the keys, and stays until it is closed.
 import { ask, attempt, button, el, state } from "/app.js";
+import { signed } from "/icons.js";
 
 const TIPS = {
   twice: ["New cuts play twice", "First as recorded, then with the cut made. Cuts you have heard play once."],
@@ -33,10 +34,10 @@ function show() {
   const [name] = waiting;
   if (!name) return;
   const [title, text] = TIPS[name];
-  const close = button("Got it", () => {
+  const close = signed("close", "Dismiss", () => {
     waiting.shift();
     show();
-  }, { class: "b small", tabindex: -1, onmousedown: (e) => e.preventDefault() });
+  }, { class: "small", tabindex: -1, onmousedown: (e) => e.preventDefault() });
   node = el("aside", { id: "tip", role: "status" }, el("b", {}, title), el("p", {}, text), close);
   document.body.append(node);
 }

@@ -16,7 +16,13 @@ person using the app would notice.
 
 - When something breaks, the message has a code and the actual cause, such as
   "UPDATE-DNS: DNS lookup failed". The codes are listed in docs/errors.md.
+- Common buttons, such as close, save, undo, play and marker, are icons. Point at one to see its name and
+  key.
 - A check for updates gives up after 30 seconds without an answer.
+
+### Fixed
+
+- Closing an episode from its Transcript tab did nothing. What was just heard is now saved first, too.
 
 ## [0.1.0] - 2026-12-27
 
