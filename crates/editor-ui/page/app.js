@@ -1,6 +1,7 @@
 // Opening an episode, setting it up and waiting for it. The editor itself is in editor.js.
 import { readColours } from "/draw.js";
 import * as editor from "/editor.js";
+import { signed } from "/icons.js";
 import { detail, report } from "/report.js";
 import { gear, updates } from "/settings.js";
 
@@ -38,11 +39,16 @@ export function say(text, error = null) {
   wait();
 }
 
-// Does something the app may refuse, and says why if it does.
+let visit = 0; // counts the episodes that were left
+
+// Does something the app may refuse, and says why if it does. What was still going on for an episode
+// that has been left is nobody's concern.
 export async function attempt(work) {
+  const mine = visit;
   try {
     return await work();
   } catch (error) {
+    if (mine !== visit) return null;
     say(error.message, error);
     return null;
   }
@@ -170,18 +176,15 @@ function home() {
         el("span", {}, `${r.show}, ${r.there ? progress : "its files are gone"}`),
         el("span", {}, r.path),
       ),
-      button(
-        "Forget",
-        async (e) => {
-          const sure = e.currentTarget;
-          if (sure.textContent !== "Forget its answers?") {
-            sure.textContent = "Forget its answers?";
-            return;
-          }
-          if (await change("forget", r.id)) show();
-        },
-        { class: "link" },
-      ),
+      signed("forget", "Forget", async (e) => {
+        const sure = e.currentTarget;
+        if (sure.textContent !== "Forget its answers?") {
+          sure.textContent = "Forget its answers?";
+          sure.title = "";
+          return;
+        }
+        if (await change("forget", r.id)) show();
+      }),
     );
     return item;
   });
@@ -286,7 +289,7 @@ function setup() {
         el("button", { class: "b go", type: "submit" }, again ? "Use these" : "Find cuts"),
         again
           ? button("Back", () => show())
-          : button("Open something else", async () => (await change("close")) && show()),
+          : button("Open something else", leave),
       ),
     ),
   );
@@ -368,7 +371,7 @@ function wait(after) {
           ? button("Stop", async () => (await change("stop")) && show(listening ? after : "parts"))
           : null,
         listening
-          ? button("Open something else", async () => (await change("close")) && show())
+          ? button("Open something else", leave)
           : null,
       ),
     ),
@@ -418,6 +421,14 @@ export function show(first) {
   blame();
   if (!project.cuts) return setup();
   editor.start(app, first);
+}
+
+// Closes the episode. What is on screen stops first, while the episode it is about is still there.
+export async function leave() {
+  visit++;
+  await editor.stop();
+  await change("close");
+  show();
 }
 
 // Files dropped on the app's window. An episode that is open stays: it may be a slip of the hand.

@@ -11,6 +11,7 @@ import { reach } from "/removal.js";
 import { stateOf } from "/scores.js";
 import * as strip from "/strip.js";
 import * as text from "/words.js";
+import { sign } from "/icons.js";
 import { clear, tip } from "/tips.js";
 
 const LONG = 25; // a part longer than this is played as its start and its end
@@ -71,11 +72,13 @@ function hear(from, to) {
   if (last && from <= last.to + 0.05 && from >= last.from) last.to = Math.max(last.to, to);
   else fresh.push({ from, to, heard: true });
 }
-async function keep() {
+let kept = Promise.resolve(); // done once all of it is saved
+function keep() {
   const all = fresh;
   fresh = [];
-  if (all.length) await attempt(() => ask("listen", all));
+  if (all.length) kept = Promise.all([kept, attempt(() => ask("listen", all))]);
 }
+export const saved = () => kept;
 const saving = setInterval(() => root && keep(), 5000);
 saving.unref?.();
 
@@ -374,7 +377,7 @@ function sounds(kind, seg) {
   announce();
   strip.draw();
   for (const which of ["before", "after"]) $(which).setAttribute("aria-pressed", String(kind === which));
-  $("again").firstChild.textContent = kind ? "Pause" : text.selection() ? "Play these" : "Play";
+  sign($("again"), kind ? "pause" : "play", kind ? "Pause" : text.selection() ? "Play these" : "Play");
 }
 
 // Says which of the two is heard, and a little ahead that a cut will be heard both ways.
@@ -900,11 +903,11 @@ const controls = () =>
   el(
     "div",
     { id: "bar", class: "panel three" },
-    key("again", "Play", "Space", toggle),
-    key("repeat", `Last ${LAST} s again`, "L", repeat, { title: "At 1x" }),
-    key("mark", "Marker", "M", mark, { "aria-pressed": "false" }),
-    key("prev", "Previous part", "P", () => go(-1)),
-    key("skip", "Next part", "N", () => go(1)),
+    key("again", "Play", "Space", toggle, { icon: "play" }),
+    key("repeat", `Last ${LAST} s again at 1x`, "L", repeat, { icon: "replay" }),
+    key("mark", "Marker", "M", mark, { icon: "flag", "aria-pressed": "false" }),
+    key("prev", "Previous part", "P", () => go(-1), { icon: "back" }),
+    key("skip", "Next part", "N", () => go(1), { icon: "next" }),
     el("span", { class: "gap" }),
     key("rej", "Keep", "R", () => reply("keep"), { class: "b no" }),
     key("out", "Outtake", "O", () => reply("outtake"), { title: "Cut it and save it as an outtake" }),

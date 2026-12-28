@@ -4,6 +4,10 @@ Rules for every word a person reads in Castcutter: labels, help text,
 hover text, messages. Write what the person using the control needs, and nothing about how it was
 built. Most controls need only a label.
 
+Use a standard icon in place of the label where there is one that everybody knows (close, save, undo,
+play, settings), with the label as hover text and `aria-label`. An answer about the audio, such as
+"Reject", stays a word, and so does anything whose icon would need explaining.
+
 ## Where text goes
 
 Take the first line that fits.
