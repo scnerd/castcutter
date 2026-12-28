@@ -1,0 +1,23 @@
+{
+  "version": "0.1.1-beta.202612282110",
+  "notes": "### Added\n\n- \"Report a bug\", on the start page, in Settings and beside errors: fills in a form on GitHub with the\n  version, the system and recent error codes, and shows all of it first.\n\n### Changed\n\n- When something breaks, the message has a code and the actual cause, such as\n  \"UPDATE-DNS: DNS lookup failed\". The codes are listed in docs/errors.md.\n- Common buttons, such as close, save, undo, play and marker, are icons. Point at one to see its name and\n  key.\n- A check for updates gives up after 30 seconds without an answer.\n\n### Fixed\n\n- Closing an episode from its Transcript tab did nothing. What was just heard is now saved first, too.",
+  "pub_date": "2026-12-28T21:27:00Z",
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSQmR6T21SaE5kTmVVcUNTcUYxd0kyR2J0Q0taR2ZCMVpqNVlHdjlxbmh6WG9HL0kxd3NSaXZzVzhMQnF5b1d3aG0zbjV2cDNvc0lxeHkxMDY5c2FmZGZ5Z3pQVi9ld2dVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDkyODMwCWZpbGU6Q2FzdGN1dHRlcl8wLjEuMS1iZXRhLjIwMjYxMjI4MjExMF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4xLjEtYmV0YS4yMDI2MTIyODIxMTAKUWNnOEp1M2sreFpYTUtvT3hYRmEwY1lrQ0hZTkZwcWovb1FsTWV6d2hEVFRjZ25UNFRMMFBUejVzaE1GY0hlWlV6OXo5TTVxUDYxTGNsd3FLMElQRFE9PQo=",
+      "url": "https://github.com/scnerd/castcutter/releases/download/v0.1.1-beta.202612282110/Castcutter_0.1.1-beta.202612282110_x64-setup.exe"
+    },
+    "darwin-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSQmR6T21SaE5kTmZHb3FYQUNHS0FxRW5FV2hiZExRNmloZU82VEliektCL1k0VjZCRERPWWM2NndVNWUyV0tqMm9MOHl0UTBzZDgzWG5LaUNXQk5oeStaaUxQTStmT0E0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDkzMDE1CWZpbGU6Q2FzdGN1dHRlci5hcHAudGFyLmd6CXZlcnNpb246MC4xLjEtYmV0YS4yMDI2MTIyODIxMTAKakFwTGhHYlNydGNRZkxZckhYV2tGeUJ3dThjSVduK2FKSE11VmlKSTc4MUllQU1hb1lLS3pYYzRyQ3diZUUxL1l6SG5xaDFHMU5tZFIwaU45VWNHQXc9PQo=",
+      "url": "https://github.com/scnerd/castcutter/releases/download/v0.1.1-beta.202612282110/Castcutter.app.tar.gz"
+    },
+    "darwin-aarch64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSQmR6T21SaE5kTmZHb3FYQUNHS0FxRW5FV2hiZExRNmloZU82VEliektCL1k0VjZCRERPWWM2NndVNWUyV0tqMm9MOHl0UTBzZDgzWG5LaUNXQk5oeStaaUxQTStmT0E0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDkzMDE1CWZpbGU6Q2FzdGN1dHRlci5hcHAudGFyLmd6CXZlcnNpb246MC4xLjEtYmV0YS4yMDI2MTIyODIxMTAKakFwTGhHYlNydGNRZkxZckhYV2tGeUJ3dThjSVduK2FKSE11VmlKSTc4MUllQU1hb1lLS3pYYzRyQ3diZUUxL1l6SG5xaDFHMU5tZFIwaU45VWNHQXc9PQo=",
+      "url": "https://github.com/scnerd/castcutter/releases/download/v0.1.1-beta.202612282110/Castcutter.app.tar.gz"
+    },
+    "linux-x86_64-deb": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSQmR6T21SaE5kTmVGbFlDTDBld3IyRjI0MDJUWmkzbFljMXcwSVJmU3pheGg4cm44eVNEWnYxVXNsb0ZpY1ZSUy8xODNvL0tUY1VoSFFKWHg3NHU1b3RqTlJQM2l3YWdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDkzMTAwCWZpbGU6Q2FzdGN1dHRlcl8wLjEuMS1iZXRhLjIwMjYxMjI4MjExMF9hbWQ2NC5kZWIJdmVyc2lvbjowLjEuMS1iZXRhLjIwMjYxMjI4MjExMApaL3JlaWswSnNYc2U2NDVaSmtwTjhHQmhaYWIwMFdXVW8zdk5JZ0VEWTRpSTI4dHMwQncyNjNwOTlkajhHQThCYzN6WlpaaGFiWVZTSVpNTVBvS2pDdz09Cg==",
+      "url": "https://github.com/scnerd/castcutter/releases/download/v0.1.1-beta.202612282110/Castcutter_0.1.1-beta.202612282110_amd64.deb"
+    }
+  }
+}
