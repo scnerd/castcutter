@@ -1,19 +1,19 @@
 use crate::read;
+use crate::report::{Log, told};
 use editor_core::{
     Cut, Decision, Kind, Longer, Own, Recording, Review, Span, Suggestion, SuggestionId,
 };
 use editor_project::{
     Audio, Choice, Flag, FoundPart, Input, Library, LooseFile, Model, ModelState, Part, PartKind,
-    Preferences, Progress, Project, ProjectTrack, Result, Setting, Show, ShowStyle, Step,
-    TrackKind, episode, follow, guess_kind, handoff, listen, needs_model, samples,
+    Preferences, Progress, Project, ProjectError, ProjectTrack, Result, Setting, Show, ShowStyle,
+    Step, TrackKind, caught, episode, follow, guess_kind, handoff, listen, needs_model, samples,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 /// Everything the window shows, and the work behind it.
 ///
@@ -33,6 +33,8 @@ struct Shared {
     follow: Mutex<Follow>,
     /// Held while a recording is measured, so that none is measured twice. Taken before the others.
     measuring: Mutex<()>,
+    /// What broke, for a bug report. Never held together with any other.
+    log: Mutex<Log>,
 }
 
 /// The cut copy that follows every answer, and the work on it.
@@ -48,7 +50,7 @@ struct Follow {
     id: String,
     /// The copy that the person has made their own, if that is why there is another now.
     left: Option<PathBuf>,
-    error: Option<String>,
+    error: Option<ProjectError>,
 }
 
 /// How long nothing has to change before the cut copy is written.
@@ -89,7 +91,7 @@ struct Job {
     /// How much of all of it is done, 0 to 1.
     done: f32,
     started: Option<Instant>,
-    error: Option<String>,
+    error: Option<ProjectError>,
 }
 
 /// How many changes can be undone.
@@ -244,6 +246,7 @@ impl Studio {
             job: Mutex::default(),
             follow: Mutex::default(),
             measuring: Mutex::default(),
+            log: Mutex::default(),
         })))
     }
 
@@ -260,6 +263,26 @@ impl Studio {
         writing || lock(&self.0.job).running
     }
 
+    /// Remembers something that broke, for a bug report. What was only refused is no bug.
+    pub fn note(&self, error: &ProjectError) {
+        if let Some(failure) = error.failure() {
+            lock(&self.0.log).note(failure, SystemTime::now());
+        }
+    }
+
+    /// What a bug report would have in it now, and the part of it about what broke.
+    fn report(&self) -> Value {
+        let model = match self.0.model.state() {
+            ModelState::Missing => "not here".into(),
+            ModelState::Settling => "being put in place".into(),
+            ModelState::Coming(done) => format!("downloading, {:.0}%", done * 100.0),
+            ModelState::Failed(why) => why.failure().map_or("failed".into(), ToString::to_string),
+            ModelState::Ready(_) => "ready".into(),
+        };
+        let (about, errors) = lock(&self.0.log).report(&model);
+        json!({ "about": about, "errors": errors })
+    }
+
     fn library(&self) -> &Library {
         &self.0.library
     }
@@ -273,6 +296,12 @@ impl Studio {
         match call {
             "state" => self.state(),
             "job" => Ok(self.job()),
+            "report" => Ok(self.report()),
+            "page_error" => {
+                let at: String = read(input)?;
+                self.note(&ProjectError::failed("", "PAGE-ERROR", at));
+                Ok(Value::Null)
+            }
             "open" => self.open_paths(read(input)?),
             "reopen" => self.reopen(&read::<String>(input)?),
             "forget" => {
@@ -495,7 +524,7 @@ impl Studio {
         let (done, error) = match self.0.model.state() {
             ModelState::Settling => (None, None),
             ModelState::Coming(done) => (Some(done), None),
-            ModelState::Failed(why) => (Some(0.0), Some(why)),
+            ModelState::Failed(why) => (Some(0.0), Some(told(&why))),
             ModelState::Missing if self.0.model.size().is_some() => (Some(0.0), None),
             ModelState::Missing | ModelState::Ready(_) => return Value::Null,
         };
@@ -513,7 +542,7 @@ impl Studio {
             "what": job.what,
             "done": job.done,
             "took": job.started.map(|s| s.elapsed().as_secs_f32()),
-            "error": job.error,
+            "error": job.error.as_ref().map(told),
         })
     }
 
@@ -682,12 +711,16 @@ impl Studio {
         let studio = self.clone();
         std::thread::spawn(move || {
             // Whatever goes wrong in there, the person must not be left waiting.
-            let result = catch_unwind(AssertUnwindSafe(|| work(&studio, number)))
-                .unwrap_or_else(|_| Err("something went wrong with these recordings".into()));
+            let result = caught("Something went wrong with these recordings.", || {
+                work(&studio, number)
+            });
+            if let Err(error) = &result {
+                studio.note(error);
+            }
             let mut job = lock(&studio.0.job);
             if job.number == number {
                 job.running = false;
-                job.error = result.err().map(|e| e.to_string());
+                job.error = result.err();
             }
         });
     }
@@ -1083,11 +1116,15 @@ impl Studio {
                         }
                     }
                 };
-                let written = catch_unwind(AssertUnwindSafe(|| studio.write_copy(&project)))
-                    .unwrap_or_else(|_| Err("something went wrong with this session".into()));
+                let written = caught("Something went wrong with this session.", || {
+                    studio.write_copy(&project)
+                });
+                if let Err(error) = &written {
+                    studio.note(error);
+                }
                 let mut follow = lock(&studio.0.follow);
                 if follow.id == project.id {
-                    follow.error = written.as_ref().err().map(ToString::to_string);
+                    follow.error = written.as_ref().err().cloned();
                     if let Ok(Some(left)) = written {
                         follow.left = Some(left);
                     }
@@ -1187,7 +1224,7 @@ impl Studio {
             "suggested": handoff::suggested(&project),
             "busy": ours && follow.busy,
             "left": follow.left.as_ref().filter(|_| ours),
-            "error": follow.error.as_ref().filter(|_| ours),
+            "error": follow.error.as_ref().filter(|_| ours).map(told),
         }))
     }
 

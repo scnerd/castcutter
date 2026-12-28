@@ -7,6 +7,7 @@ import * as parts from "/parts.js";
 import * as pass from "/pass.js";
 import { tabOf } from "/pass.js";
 import { stateOf } from "/scores.js";
+import { detail } from "/report.js";
 import { gear } from "/settings.js";
 import { panel } from "/tune.js";
 import * as write from "/write.js";
@@ -157,6 +158,8 @@ export const save = (call = "save_copy") =>
     follow();
   });
 
+export const unsaved = ({ says }) => `The cut copy could not be saved: ${says.replace(/\.$/, "")}. Your answers are safe.`;
+
 let tally = "";
 function saved() {
   const { saved: last, error, current, busy, path } = kept || {};
@@ -176,8 +179,10 @@ function saved() {
   // It stays until a save works out, on every tab.
   const trouble = $("trouble");
   trouble.hidden = !error;
-  const text = error ? `The cut copy could not be saved: ${error}. Your answers are safe.` : "";
-  if ($("why").textContent !== text) $("why").textContent = text;
+  const text = error ? unsaved(error) : "";
+  const broke = detail(error);
+  if ($("why").dataset.of !== text) $("why").replaceChildren(text, ...(broke ? [" ", broke] : []));
+  $("why").dataset.of = text;
 }
 
 // Opens a tab, at the part or cut with this id if there is one.

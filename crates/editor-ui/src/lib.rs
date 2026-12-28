@@ -4,12 +4,15 @@
 //! itself, with nothing listening on the network; the tests answer over HTTP, so a browser can
 //! drive the same page.
 
+mod report;
 mod studio;
 mod updates;
 
+pub use report::report_url;
 pub use studio::Studio;
 pub use updates::{Stage, Updates};
 
+use editor_project::{ProjectError, caught};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
@@ -38,7 +41,15 @@ impl Answer {
     pub fn refused(status: u16, why: &str) -> Self {
         Self {
             status,
-            ..Self::json(&serde_json::json!({ "error": why }))
+            ..Self::json(&serde_json::json!({ "error": report::told(&why.into()) }))
+        }
+    }
+
+    /// Why it did not work, with what broke if anything did.
+    pub fn failed(error: &ProjectError) -> Self {
+        Self {
+            status: 400,
+            ..Self::json(&serde_json::json!({ "error": report::told(error) }))
         }
     }
 }
@@ -108,6 +119,10 @@ fn page(path: &str) -> Option<(&'static str, &'static [u8])> {
             "text/javascript; charset=utf-8",
             include_bytes!("../page/settings.js"),
         ),
+        "/report.js" => (
+            "text/javascript; charset=utf-8",
+            include_bytes!("../page/report.js"),
+        ),
         "/tune.js" => (
             "text/javascript; charset=utf-8",
             include_bytes!("../page/tune.js"),
@@ -151,6 +166,17 @@ impl Studio {
     /// Answers a request for `path`. What a call needs to know is JSON in its query, because not
     /// every system's web view passes on a body.
     pub fn answer(&self, path: &str, query: &str) -> Answer {
+        let work = || Ok(self.answer_to(path, query));
+        caught("Something went wrong in the app.", work).unwrap_or_else(|error| self.failed(&error))
+    }
+
+    /// The answer to something that did not work, which is remembered for a bug report.
+    pub fn failed(&self, error: &ProjectError) -> Answer {
+        self.note(error);
+        Answer::failed(error)
+    }
+
+    fn answer_to(&self, path: &str, query: &str) -> Answer {
         if let Some((kind, body)) = page(path) {
             return Answer {
                 status: 200,
@@ -180,14 +206,16 @@ impl Studio {
                     kind: "application/octet-stream",
                     body,
                 },
-                Err(error) => Answer::refused(400, &error.to_string()),
+                Err(error) => self.failed(&error),
             };
         }
         match self.call(call, input) {
             // The window answers some calls itself, such as choosing a file. Here is no window.
-            Err(error) if error.0.starts_with("there is no call") => Answer::refused(404, &error.0),
+            Err(error) if error.says().starts_with("there is no call") => {
+                Answer::refused(404, error.says())
+            }
             Ok(value) => Answer::json(&value),
-            Err(error) => Answer::refused(400, &error.to_string()),
+            Err(error) => self.failed(&error),
         }
     }
 }

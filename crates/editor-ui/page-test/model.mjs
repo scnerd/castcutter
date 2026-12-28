@@ -46,6 +46,7 @@ await run(async () => {
   await page.reload();
   gate = "refuse";
   await until(async () => /could not be downloaded/.test(await says()), "the failure", 20);
+  assert.match(await page.textContent("#model"), /The server has a problem.*MODEL-HTTP-503: HTTP status 503/);
   await shot("failed-download");
   gate = "all";
   await page.getByRole("button", { name: "Try again" }).click();

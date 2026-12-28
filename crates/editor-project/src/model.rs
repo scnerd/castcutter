@@ -1,7 +1,7 @@
 //! The speech model, which is too large to ship with every update: the app downloads it once, or
 //! takes it from the full installer, and keeps it.
 
-use crate::{ProjectError, Result, web};
+use crate::{NetError, ProjectError, Result, web};
 use sha2::{Digest, Sha256};
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
@@ -59,7 +59,7 @@ pub enum ModelState {
     /// It is being downloaded. How much of it is here, 0 to 1.
     Coming(f32),
     /// Why the download stopped.
-    Failed(String),
+    Failed(ProjectError),
     /// It is here.
     Ready(PathBuf),
 }
@@ -149,7 +149,7 @@ impl Model {
             });
             *model.lock() = match come {
                 Ok(path) => ModelState::Ready(path),
-                Err(error) => ModelState::Failed(error.0),
+                Err(error) => ModelState::Failed(error),
             };
         });
     }
@@ -163,7 +163,7 @@ impl Model {
             match self.state() {
                 ModelState::Ready(path) => return Ok(Some(path)),
                 ModelState::Missing => return Ok(None),
-                ModelState::Failed(why) => return Err(why.into()),
+                ModelState::Failed(why) => return Err(why),
                 ModelState::Settling if !tell(None) => return Ok(None),
                 ModelState::Coming(done) if !tell(Some(done)) => return Ok(None),
                 ModelState::Settling | ModelState::Coming(_) => std::thread::sleep(TICK),
@@ -224,7 +224,11 @@ fn download(file: &ModelFile, folder: &Path, mut tell: impl FnMut(f32)) -> Resul
     drop(out);
     if hash(&part).map_err(about())? != file.sha256 {
         std::fs::remove_file(&part).map_err(about())?;
-        return Err("The speech model arrived damaged. Try again.".into());
+        return Err(ProjectError::failed(
+            "The speech model arrived damaged. Try again.",
+            "MODEL-DAMAGED",
+            "the SHA-256 is not the expected one",
+        ));
     }
     std::fs::rename(&part, &path).map_err(about())?;
     Ok(path)
@@ -233,21 +237,19 @@ fn download(file: &ModelFile, folder: &Path, mut tell: impl FnMut(f32)) -> Resul
 /// The next piece, from `start` on.
 fn piece(agent: &ureq::Agent, file: &ModelFile, start: u64) -> Result<Vec<u8>> {
     let end = (start + PIECE).min(file.size);
-    let once = || -> std::result::Result<Vec<u8>, String> {
+    let once = || -> std::result::Result<Vec<u8>, NetError> {
         let mut answer = agent
             .get(&file.url)
             .header("Range", format!("bytes={start}-{}", end - 1))
-            .call()
-            .map_err(|e| e.to_string())?;
+            .call()?;
         if answer.status().as_u16() != 206 {
-            return Err(format!("the server answered {}", answer.status()));
+            return Err(NetError::Status(answer.status().as_u16()));
         }
         let bytes = (answer.body_mut().with_config())
             .limit(PIECE + 1)
-            .read_to_vec()
-            .map_err(|e| e.to_string())?;
+            .read_to_vec()?;
         if bytes.len() as u64 != end - start {
-            return Err("the connection was lost".into());
+            return Err(NetError::Lost);
         }
         Ok(bytes)
     };
@@ -257,11 +259,7 @@ fn piece(agent: &ureq::Agent, file: &ModelFile, start: u64) -> Result<Vec<u8>> {
             Ok(bytes) => return Ok(bytes),
             Err(_) if tried < TRIES => std::thread::sleep(Duration::from_secs(1 << (tried - 1))),
             Err(why) => {
-                return Err(format!(
-                    "The speech model could not be downloaded. Check the internet connection, \
-                     then try again. ({why})"
-                )
-                .into());
+                return Err(why.failed("The speech model could not be downloaded.", "MODEL"));
             }
         }
         tried += 1;

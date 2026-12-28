@@ -76,11 +76,9 @@ impl Whisper {
         let _one = engine();
         whisper_rs::install_logging_hooks();
         params.use_gpu(device == Device::Auto && cfg!(any(feature = "vulkan", feature = "metal")));
-        let path_str = path
-            .to_str()
-            .ok_or_else(|| format!("model path is not UTF-8: {}", path.display()))?;
+        let path_str = path.to_str().ok_or("the path of the model is not UTF-8")?;
         let ctx = WhisperContext::new_with_params(path_str, params)
-            .map_err(|e| format!("cannot load the model {}: {e}", path.display()))?;
+            .map_err(|e| format!("cannot load the model: {e}"))?;
         let state = ctx
             .create_state()
             .map_err(|e| format!("cannot start the model: {e}"))?;

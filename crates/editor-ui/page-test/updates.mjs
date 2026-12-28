@@ -17,7 +17,7 @@ await app.run(async () => {
   assert.match(await page.textContent(about), new RegExp(`Castcutter ${version}`));
   await says("Checking for updates");
   await says("Downloading version 0.2.0");
-  assert.equal(await page.locator(`${about} button`).isVisible(), false);
+  assert.equal(await page.locator(`${about} .updates button`).isVisible(), false);
   await says("Version 0.2.0 is installed when you close the app.");
   await shot("update-ready");
   ok("the start page follows an update from the check until it is here");

@@ -1,3 +1,5 @@
+use crate::report::told;
+use editor_project::ProjectError;
 use serde_json::{Value, json};
 use std::sync::{Mutex, PoisonError};
 
@@ -17,8 +19,8 @@ pub enum Stage {
     Ready(String),
     /// It is being installed.
     Installing,
-    /// Why it did not work, for the person to read.
-    Failed(&'static str),
+    /// Why it did not work.
+    Failed(ProjectError),
 }
 
 /// What the app says about its own updates. Finding and installing them is up to the window.
@@ -73,9 +75,13 @@ impl Updates {
                 Some("Restart to update"),
             ),
             Stage::Installing => ("Installing the update".into(), None),
-            Stage::Failed(why) => ((*why).into(), Some("Try again")),
+            Stage::Failed(why) => (why.says().into(), Some("Try again")),
         };
-        json!({ "says": says, "button": button, "beta": self.beta })
+        let error = match &*stage {
+            Stage::Failed(why) => told(why),
+            _ => Value::Null,
+        };
+        json!({ "says": says, "button": button, "beta": self.beta, "error": error })
     }
 }
 
@@ -96,7 +102,7 @@ mod tests {
             updates.set(stage);
             assert!(!updates.begin());
         }
-        for stage in [Stage::Idle, Stage::UpToDate, Stage::Failed("no")] {
+        for stage in [Stage::Idle, Stage::UpToDate, Stage::Failed("no".into())] {
             updates.set(stage);
             assert!(updates.begin());
         }

@@ -1,6 +1,7 @@
 // Opening an episode, setting it up and waiting for it. The editor itself is in editor.js.
 import { readColours } from "/draw.js";
 import * as editor from "/editor.js";
+import { detail, report } from "/report.js";
 import { gear, updates } from "/settings.js";
 
 const app = document.getElementById("app");
@@ -12,21 +13,29 @@ export async function ask(call, input) {
   const query = input === undefined ? "" : `?${encodeURIComponent(JSON.stringify(input))}`;
   const answer = await fetch(`/api/${call}${query}`);
   if (!answer.ok) {
-    const why = await answer.json().catch(() => ({ error: `The app answered ${answer.status}.` }));
-    throw Object.assign(new Error(why.error), { status: answer.status });
+    const why = await answer.json().catch(() => ({ error: { says: `The app answered ${answer.status}.` } }));
+    const { says, code, cause } = why.error;
+    throw Object.assign(new Error(says), { status: answer.status, code, cause });
   }
   const kind = answer.headers.get("Content-Type") || "";
   return kind.startsWith("application/json") ? answer.json() : answer.arrayBuffer();
 }
 
 let quiet;
-export function say(text) {
+// `error` is what broke, if anything did. That stays longer, and as long as someone points at it.
+export function say(text, error = null) {
   const box = document.getElementById("say");
   text = String(text);
-  box.textContent = text.charAt(0).toUpperCase() + text.slice(1);
+  const broke = detail(error);
+  box.replaceChildren(text.charAt(0).toUpperCase() + text.slice(1), ...(broke ? [broke, report()] : []));
   box.hidden = false;
   clearTimeout(quiet);
-  quiet = setTimeout(() => (box.hidden = true), 4000 + text.length * 50);
+  const wait = () =>
+    (quiet = setTimeout(
+      () => (box.matches(":hover, :focus-within") ? wait() : (box.hidden = true)),
+      (broke ? 12000 : 4000) + text.length * 50,
+    ));
+  wait();
 }
 
 // Does something the app may refuse, and says why if it does.
@@ -34,7 +43,7 @@ export async function attempt(work) {
   try {
     return await work();
   } catch (error) {
-    say(error.message);
+    say(error.message, error);
     return null;
   }
 }
@@ -75,7 +84,7 @@ async function pick(what, field) {
     const paths = await ask("pick", { what });
     if (paths?.length) await open(paths);
   } catch (error) {
-    if (error.status !== 404 && error.status !== 400) return say(error.message);
+    if (error.status !== 404 && error.status !== 400) return say(error.message, error);
     // Not in the app's own window, so there is no file dialog.
     field.hidden = false;
     field.querySelector("input").focus();
@@ -91,20 +100,23 @@ function download() {
   const text = el("p", { id: "model-says" });
   const bar = el("progress", { max: 1, "aria-labelledby": "model-says" });
   const again = button("Try again", async () => draw(await attempt(() => ask("fetch"))));
-  const box = el("section", { class: "download", id: "model" }, text, bar, again);
+  const why = el("p", {});
+  const box = el("section", { class: "download", id: "model" }, text, why, bar, again);
   const draw = (model) => {
     if (!model) return box.remove();
     const size = `${Math.round(model.size / 1e6)} MB`;
     // One that came with the app has no download.
     const settling = model.done === null;
     text.textContent =
-      model.error ||
+      model.error?.says ||
       (settling
         ? "Getting the speech model ready"
         : `Downloading the speech model, once: ${Math.floor(model.done * 100)}% of ${size}`);
     if (!settling) bar.value = model.done;
     bar.hidden = settling || Boolean(model.error);
-    again.hidden = !model.error;
+    again.hidden = why.hidden = !model.error;
+    const code = detail(model.error);
+    if (code && why.textContent !== code.textContent) why.replaceChildren(code);
   };
   const look = async () => {
     if (!box.isConnected) return;
@@ -119,7 +131,7 @@ function download() {
 
 // Which version this is, and how far a newer one is.
 const about = () =>
-  el("footer", { id: "version", class: "soft" }, el("span", {}, `Castcutter ${state.version}`), updates());
+  el("footer", { id: "version", class: "soft" }, el("span", {}, `Castcutter ${state.version}`), updates(), report());
 
 function home() {
   const typed = el("input", {
@@ -389,7 +401,7 @@ function blame() {
   const { job } = state;
   if (job.running || !job.error || told === job.number) return;
   told = job.number;
-  say(job.error);
+  say(job.error.says, job.error);
 }
 
 export function show(first) {

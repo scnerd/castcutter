@@ -26,7 +26,10 @@ pub enum WordsError {
     /// The file cannot be read.
     #[error(transparent)]
     Audio(#[from] AudioError),
-    /// Whisper cannot be loaded or failed.
+    /// Whisper cannot be loaded. The text has no path in it.
+    #[error("{0}")]
+    Load(String),
+    /// Whisper failed.
     #[error("{0}")]
     Whisper(String),
 }
@@ -40,7 +43,7 @@ impl Listener {
     pub fn load(model: &Path) -> Result<Self, WordsError> {
         Whisper::load(model, Device::Auto)
             .map(Self)
-            .map_err(WordsError::Whisper)
+            .map_err(WordsError::Load)
     }
 
     /// The words in a file, timed in the file's own samples. `progress` is told how much of the

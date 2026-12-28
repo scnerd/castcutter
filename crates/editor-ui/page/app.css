@@ -161,6 +161,45 @@ input[type="checkbox"] {
   z-index: 9;
   overflow-wrap: anywhere;
 }
+#say .code,
+#say .link {
+  display: block;
+  margin-top: 6px;
+  color: inherit;
+}
+.code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.updates .why {
+  flex-basis: 100%;
+}
+#report pre {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  font: 13px/1.5 ui-monospace, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+  max-height: 40vh;
+  user-select: text;
+}
+/* WebKit would stretch it over the whole window. */
+#report {
+  height: max-content;
+  align-content: start;
+}
+#report > header {
+  justify-content: space-between;
+}
+#report p:empty {
+  display: none;
+}
 
 /* Something that the app does by itself, said once */
 #tip {
@@ -891,7 +930,8 @@ dialog::backdrop {
 #preferences .tick {
   min-height: 32px;
 }
-#preferences #tips {
+#preferences #tips,
+#preferences section > .link {
   justify-self: start;
 }
 #preferences > header,

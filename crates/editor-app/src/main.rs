@@ -6,7 +6,8 @@ mod updates;
 
 use editor_app::{Pick, home, model, start_in};
 use editor_audio::Source;
-use editor_ui::{Answer, Studio};
+use editor_project::ProjectError;
+use editor_ui::{Answer, Studio, report_url};
 use editor_words::{Listener, PROMPT};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -61,6 +62,13 @@ fn pick(app: &AppHandle, pick: &Pick) -> Vec<PathBuf> {
         .collect()
 }
 
+/// Why the system did not open something. Its text can have a path in it, so only the kind is told.
+fn unopened(says: &str, error: &tauri_plugin_opener::Error) -> ProjectError {
+    let kind = format!("{error:?}");
+    let kind = kind.split(|c: char| !c.is_alphanumeric()).next();
+    ProjectError::failed(says, "APP-OPEN", kind.unwrap_or_default())
+}
+
 /// Answers what only the window can, and has the studio answer the rest.
 fn answer(app: &AppHandle, studio: &Studio, path: &str, query: &str) -> Answer {
     let input = || editor_ui::input(query).unwrap_or(Value::Null);
@@ -73,7 +81,18 @@ fn answer(app: &AppHandle, studio: &Studio, path: &str, query: &str) -> Answer {
             let path = PathBuf::from(input().as_str().unwrap_or_default());
             match app.opener().reveal_item_in_dir(&path) {
                 Ok(()) => Answer::json(&Value::Null),
-                Err(error) => Answer::refused(500, &error.to_string()),
+                Err(error) => studio.failed(&unopened("The file could not be shown.", &error)),
+            }
+        }
+        "/api/report_bug" => {
+            let details = input().as_str().unwrap_or_default().to_owned();
+            let opened = report_url(&details).and_then(|url| {
+                let opened = app.opener().open_url(url, None::<&str>);
+                opened.map_err(|error| unopened("The browser could not be opened.", &error))
+            });
+            match opened {
+                Ok(()) => Answer::json(&Value::Null),
+                Err(error) => studio.failed(&error),
             }
         }
         "/api/updates" | "/api/update" => updates::answer(app, studio, path == "/api/update"),

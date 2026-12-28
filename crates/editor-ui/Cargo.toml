@@ -15,6 +15,8 @@ metal = ["editor-project/metal"]
 [dependencies]
 editor-core.workspace = true
 editor-project.workspace = true
+# Only for the name and version of the system.
+os_info = { version = "3.15", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
 

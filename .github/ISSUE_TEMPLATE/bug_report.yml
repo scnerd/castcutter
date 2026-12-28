@@ -1,0 +1,23 @@
+name: Bug report
+description: Something in Castcutter did not work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Anyone can read this. Leave out names, transcripts and audio of a show that is not public.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: |
+        Filled in by Report a bug in the app. Otherwise the version, which is on the start page, your
+        system, and the code of the error, such as UPDATE-DNS.
+      render: text

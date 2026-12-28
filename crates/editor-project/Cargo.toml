@@ -13,6 +13,7 @@ vulkan = ["editor-words/vulkan"]
 metal = ["editor-words/metal"]
 
 [dependencies]
+claxon.workspace = true
 ureq = { version = "3", default-features = false, features = [
   "platform-verifier",
   "rustls",

@@ -5,6 +5,7 @@
 
 mod episode;
 mod explain;
+mod failure;
 mod follow;
 mod habits;
 pub mod handoff;
@@ -13,6 +14,7 @@ mod helper;
 mod library;
 mod model;
 mod moved;
+mod net;
 mod parts;
 mod progress;
 mod project;
@@ -22,6 +24,7 @@ mod web;
 
 pub use episode::{Episode, Input, LooseFile, Reel, TrackKind, episode, guess_kind, sources};
 pub use explain::{Left, cut_mark, explain_cut, explain_left, explain_silence, left_mark};
+pub use failure::{Failure, ProjectError, caught};
 pub use follow::{Copy, follow};
 pub use habits::{Habit, Setting};
 pub use hearing::{Audio, listen, needs_model};
@@ -29,46 +32,13 @@ pub use helper::{Helper, Transcript};
 pub use library::{Library, Recent};
 pub use model::{Model, ModelFile, ModelState};
 pub use moved::bring_over;
+pub use net::NetError;
 pub use parts::{Choice, Part};
 pub use progress::{Progress, Step};
 pub use project::{Answer, Flag, Project, ProjectTrack};
 pub use show::{Preferences, Show, ShowStyle};
 
 pub use editor_find::{FoundPart, PartKind, Phrases};
-use thiserror::Error;
-
-/// Why something could not be done, in words for the person.
-#[derive(Debug, Error)]
-#[error("{0}")]
-pub struct ProjectError(pub String);
-
-impl ProjectError {
-    /// Anything that explains itself, with what it is about in front.
-    pub(crate) fn about(what: impl std::fmt::Display) -> impl Fn(std::io::Error) -> Self {
-        move |error| Self(format!("{what}: {error}"))
-    }
-}
-
-macro_rules! explained {
-    ($($error:ty),*) => {$(
-        impl From<$error> for ProjectError {
-            fn from(error: $error) -> Self {
-                Self(error.to_string())
-            }
-        }
-    )*};
-}
-explained!(
-    std::io::Error,
-    serde_json::Error,
-    editor_audio::AudioError,
-    editor_core::CutError,
-    editor_core::ReviewError,
-    editor_sesx::SesxError,
-    editor_words::WordsError,
-    &str,
-    String
-);
 
 /// The result of nearly everything here.
 pub type Result<T> = std::result::Result<T, ProjectError>;
